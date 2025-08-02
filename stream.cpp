@@ -1,0 +1,160 @@
+#include <chrono>
+#include <sys/mman.h>
+#include <thread>
+
+//==========================================
+
+#include <algorithm>
+#include <cstdlib>
+#include <exception>
+#include <iostream>
+#include <map>
+#include <stack>
+#include <string>
+#include <vector>
+//====================C++===================
+
+#include <ctype.h>
+#include <fcntl.h> // open()
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h> // mode_t
+#include <sys/types.h>
+#include <unistd.h> // write(), close()
+//=====================C=====================
+
+using namespace std;
+
+class Exception
+{
+private:
+  string err_type;
+  string err_name;
+  int err_no;
+
+public:
+  Exception(const string &err_type, string &err_name, int err_no)
+  {
+    this->err_type = err_type;
+    this->err_name = err_name;
+    this->err_no = err_no;
+  }
+
+  ~Exception()
+  {
+  }
+
+  const string &get_err_type() const
+  {
+    return this->err_type;
+  }
+  const string &get_err_name() const
+  {
+    return this->err_name;
+  }
+  const int &get_err_no() const
+  {
+    return this->err_no;
+  }
+};
+
+class check_err
+{
+private:
+public:
+  check_err()
+  {
+  }
+
+  ~check_err()
+  {
+  }
+
+  template <typename T> static int check(const char *name, T ret, T f_value)
+  {
+    if (ret == f_value)
+    {
+      string s_name = name;
+      string err_name = strerror(errno);
+      Exception err(s_name, err_name, errno);
+      throw err;
+    }
+    printf("success %s\n", name);
+    return 0;
+  }
+
+  template <typename T>
+  static int check_ENOENT(const char *name, T ret, T f_value)
+  {
+    if (ret == f_value && errno != ENOENT)
+    {
+      string s_name = name;
+      string err_name = strerror(errno);
+      Exception err(s_name, err_name, errno);
+      throw err;
+    }
+    printf("success %s\n", name);
+    return 0;
+  }
+
+  template <typename T> static int check(const string name, T ret, T f_value)
+  {
+    if (ret == f_value)
+    {
+      string s_name = name;
+      string err_name = strerror(errno);
+      Exception err(s_name, err_name, errno);
+      throw err;
+    }
+    printf("success %s\n", name.c_str());
+    return 0;
+  }
+};
+
+int main()
+{
+  int shm_fd = shm_open("/shm_map", O_RDONLY, 0);
+  check_err::check("shm_open()", shm_fd, -1);
+
+
+  char *shm_p = (char *)mmap(NULL, 4096, PROT_READ, MAP_SHARED, shm_fd, 0);
+  check_err::check("mmap()", shm_p, (char *)-1);
+
+  int fps = 30;
+  int fps_ms = 1000 / fps;
+
+  while (1)
+  {
+    auto t_start = chrono::steady_clock::now();
+
+    for (int i = 0; i < 4096; i++)
+    {
+      printf("%c", shm_p[i]);
+      if (i % 15)
+      {
+        printf("\n");
+      }
+    }
+
+    auto t_end = chrono::steady_clock::now();
+    auto off =
+        chrono::duration_cast<chrono::milliseconds>(t_end - t_start).count();
+
+    int i_sleep = fps_ms - off;
+    this_thread::sleep_for((chrono::milliseconds)i_sleep);
+
+    if (i_sleep > 0)
+    {
+      this_thread::sleep_for(chrono::milliseconds(i_sleep));
+    }
+  }
+
+  int ret_munmap = munmap(&shm_p, 4096);
+  check_err::check("munmap()", ret_munmap, -1);
+
+  int ret_close = close(shm_fd);
+  check_err::check("close()", ret_close, -1);
+
+  return 0;
+}

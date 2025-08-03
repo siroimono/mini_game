@@ -112,29 +112,35 @@ public:
   }
 };
 
+struct shm_arr
+{
+  char arr[13][15];
+};
+
 int main()
 {
   int shm_fd = shm_open("/shm_map", O_RDONLY, 0);
   check_err::check("shm_open()", shm_fd, -1);
 
-
-  char *shm_p = (char *)mmap(NULL, 4096, PROT_READ, MAP_SHARED, shm_fd, 0);
-  check_err::check("mmap()", shm_p, (char *)-1);
+  struct shm_arr *shm_p =
+      (struct shm_arr *)mmap(NULL, 4096, PROT_READ, MAP_SHARED, shm_fd, 0);
+  check_err::check("mmap()", (void *)shm_p, (void *)-1);
 
   int fps = 30;
   int fps_ms = 1000 / fps;
 
+  sleep(10);
   while (1)
   {
     auto t_start = chrono::steady_clock::now();
 
-    for (int i = 0; i < 4096; i++)
+    for (int i = 0; i < 13; i++)
     {
-      printf("%c", shm_p[i]);
-      if (i % 15)
+      for (int j = 0; j < 15; j++)
       {
-        printf("\n");
+        printf("%c", (*shm_p).arr[i][j]);
       }
+      printf("\n");
     }
 
     auto t_end = chrono::steady_clock::now();
@@ -142,12 +148,12 @@ int main()
         chrono::duration_cast<chrono::milliseconds>(t_end - t_start).count();
 
     int i_sleep = fps_ms - off;
-    this_thread::sleep_for((chrono::milliseconds)i_sleep);
 
     if (i_sleep > 0)
     {
       this_thread::sleep_for(chrono::milliseconds(i_sleep));
     }
+    cout << "\033[2J\033[H";
   }
 
   int ret_munmap = munmap(&shm_p, 4096);

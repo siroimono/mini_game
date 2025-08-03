@@ -1,0 +1,339 @@
+#include "Server.h"
+#include "Support.h"
+
+Sv::Sv(Ch &ch) : ch(ch)
+{
+  this->prev_yx_1 = this->ch.get_yx_1();
+  this->prev_yx_2 = this->ch.get_yx_2();
+}
+
+Sv::~Sv()
+{
+}
+
+void Sv::open_s()
+{
+  int shm_fd = shm_open("/shm_map", O_RDWR | O_CREAT, (mode_t)0755);
+  RAII_fd a_shm_fd(shm_fd, "UI::control() -> shm_open()");
+
+  ftruncate(shm_fd, 4096);
+
+  struct shm_arr *shm_p = (struct shm_arr *)mmap(
+      NULL, (size_t)4096, PROT_READ | PROT_WRITE, MAP_SHARED, shm_fd, 0);
+  check_err::check<void *>("UI::control() -> mmap()", (void *)shm_p,
+                           (void *)-1);
+
+  this->shm_p = shm_p;
+  this->ch.set_shm_p(shm_p);
+
+  this->village.assign(13, vector<char>(15));
+  this->set_map();
+
+  pid_t pid = fork();
+  check_err::check("Sv::open_s() -> fork()", pid, (pid_t)-1);
+
+  if (pid == 0)
+  {
+    sleep(3);
+    this->stream_map();
+  }
+
+  int stat;
+  waitpid(pid, &stat, 0);
+}
+
+void Sv::stream_map()
+{
+  char *argv[] = {
+      (char *)"gnome-terminal",      (char *)"--", (char *)"bash", (char *)"-c",
+      (char *)"./stream; exec bash", (char *)NULL};
+  int ret_execvp = execvp("gnome-terminal", argv);
+  check_err::check("UI::stream_map() -> execvp()", ret_execvp, -1);
+  return;
+}
+
+void Sv::update_map()
+{
+  pair<int, int> yx_1 = this->ch.get_yx_1();
+
+  if (yx_1 != this->prev_yx_1)
+  {
+    this->shm_p->arr[yx_1.first][yx_1.second] = '1';
+    this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = ' ';
+    this->prev_yx_1 = yx_1;
+  }
+
+  pair<int, int> yx_2 = this->ch.get_yx_2();
+
+  if (yx_2 != this->prev_yx_2)
+  {
+    this->shm_p->arr[yx_2.first][yx_2.second] = '2';
+    this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = ' ';
+    this->prev_yx_2 = yx_2;
+  }
+
+  return;
+}
+
+// 전 캐릭터 위치 저장해서 이동 후
+// 전 위치 공백으로 변경해줌 -> 반복
+
+void Sv::set_cmd_1_Sv(int cmd)
+{
+  this->ch.set_cmd_1(cmd);
+  return;
+}
+
+void Sv::set_cmd_2_Sv(int cmd)
+{
+  this->ch.set_cmd_2(cmd);
+  return;
+}
+
+struct shm_arr *Sv::get_shm_p()
+{
+  return this->shm_p;
+}
+
+void Sv::set_map()
+{
+
+  /*
+  빈 공간 : 그냥 비워둠
+  집(못부심) : ^
+  레고블럭 : #
+  밀리는 상자 : %
+  나무(못부심) : &
+  수풀 : @
+  */
+  this->village.assign(13, vector<char>(15));
+  //========================================
+  village[0][0] = '1';
+  village[0][1] = '#';
+  village[0][2] = '#';
+  village[0][3] = '#';
+  village[0][4] = '#';
+  village[0][5] = '@';
+  village[0][6] = ' ';
+  village[0][7] = ' ';
+  village[0][8] = '%';
+  village[0][9] = '@';
+  village[0][10] = '^';
+  village[0][11] = '#';
+  village[0][12] = '^';
+  village[0][13] = ' ';
+  village[0][14] = '^';
+  //========================================
+  village[1][0] = ' ';
+  village[1][1] = '^';
+  village[1][2] = '%';
+  village[1][3] = '^';
+  village[1][4] = '%';
+  village[1][5] = '&';
+  village[1][6] = '%';
+  village[1][7] = ' ';
+  village[1][8] = ' ';
+  village[1][9] = '&';
+  village[1][10] = '#';
+  village[1][11] = '#';
+  village[1][12] = ' ';
+  village[1][13] = ' ';
+  village[1][14] = ' ';
+  //========================================
+  village[2][0] = ' ';
+  village[2][1] = ' ';
+  village[2][2] = '#';
+  village[2][3] = '#';
+  village[2][4] = '#';
+  village[2][5] = '@';
+  village[2][6] = ' ';
+  village[2][7] = '%';
+  village[2][8] = '%';
+  village[2][9] = '@';
+  village[2][10] = '^';
+  village[2][11] = '%';
+  village[2][12] = '^';
+  village[2][13] = '%';
+  village[2][14] = '^';
+  //========================================
+  //========================================
+  village[3][0] = '%';
+  village[3][1] = '^';
+  village[3][2] = '%';
+  village[3][3] = '^';
+  village[3][4] = '%';
+  village[3][5] = '&';
+  village[3][6] = '%';
+  village[3][7] = ' ';
+  village[3][8] = ' ';
+  village[3][9] = '&';
+  village[3][10] = '#';
+  village[3][11] = '#';
+  village[3][12] = '#';
+  village[3][13] = '#';
+  village[3][14] = '#';
+  //========================================
+  //========================================
+  village[4][0] = '#';
+  village[4][1] = '#';
+  village[4][2] = '#';
+  village[4][3] = '#';
+  village[4][4] = '#';
+  village[4][5] = '@';
+  village[4][6] = ' ';
+  village[4][7] = ' ';
+  village[4][8] = '%';
+  village[4][9] = '@';
+  village[4][10] = '^';
+  village[4][11] = '%';
+  village[4][12] = '^';
+  village[4][13] = '%';
+  village[4][14] = '^';
+  //========================================
+  //========================================
+  village[5][0] = '#';
+  village[5][1] = '^';
+  village[5][2] = '#';
+  village[5][3] = '^';
+  village[5][4] = '#';
+  village[5][5] = '&';
+  village[5][6] = '%';
+  village[5][7] = '%';
+  village[5][8] = ' ';
+  village[5][9] = ' ';
+  village[5][10] = '#';
+  village[5][11] = '#';
+  village[5][12] = '#';
+  village[5][13] = '#';
+  village[5][14] = '#';
+  //========================================
+  //========================================
+  village[6][0] = '&';
+  village[6][1] = '@';
+  village[6][2] = '&';
+  village[6][3] = '@';
+  village[6][4] = '&';
+  village[6][5] = '@';
+  village[6][6] = ' ';
+  village[6][7] = ' ';
+  village[6][8] = '%';
+  village[6][9] = '@';
+  village[6][10] = '&';
+  village[6][11] = '@';
+  village[6][12] = '&';
+  village[6][13] = '@';
+  village[6][14] = '&';
+  //========================================
+  //========================================
+  village[7][0] = '#';
+  village[7][1] = '#';
+  village[7][2] = '#';
+  village[7][3] = '#';
+  village[7][4] = '#';
+  village[7][5] = ' ';
+  village[7][6] = '%';
+  village[7][7] = ' ';
+  village[7][8] = ' ';
+  village[7][9] = '&';
+  village[7][10] = '#';
+  village[7][11] = '^';
+  village[7][12] = '#';
+  village[7][13] = '^';
+  village[7][14] = '#';
+  //========================================
+  //========================================
+  village[8][0] = '^';
+  village[8][1] = '%';
+  village[8][2] = '^';
+  village[8][3] = '%';
+  village[8][4] = '^';
+  village[8][5] = '@';
+  village[8][6] = ' ';
+  village[8][7] = '%';
+  village[8][8] = '%';
+  village[8][9] = '@';
+  village[8][10] = '#';
+  village[8][11] = '#';
+  village[8][12] = '#';
+  village[8][13] = '#';
+  village[8][14] = '#';
+  //========================================
+  //========================================
+  village[9][0] = '#';
+  village[9][1] = '#';
+  village[9][2] = '#';
+  village[9][3] = '#';
+  village[9][4] = '#';
+  village[9][5] = '&';
+  village[9][6] = '%';
+  village[9][7] = ' ';
+  village[9][8] = ' ';
+  village[9][9] = '&';
+  village[9][10] = '%';
+  village[9][11] = '^';
+  village[9][12] = '%';
+  village[9][13] = '^';
+  village[9][14] = '%';
+  //========================================
+  //========================================
+  village[10][0] = '^';
+  village[10][1] = ' ';
+  village[10][2] = '^';
+  village[10][3] = '%';
+  village[10][4] = '^';
+  village[10][5] = '@';
+  village[10][6] = ' ';
+  village[10][7] = ' ';
+  village[10][8] = '%';
+  village[10][9] = '@';
+  village[10][10] = '#';
+  village[10][11] = '#';
+  village[10][12] = '#';
+  village[10][13] = '#';
+  village[10][14] = ' ';
+  //========================================
+  //========================================
+  village[11][0] = ' ';
+  village[11][1] = ' ';
+  village[11][2] = '#';
+  village[11][3] = '#';
+  village[11][4] = '#';
+  village[11][5] = '&';
+  village[11][6] = '%';
+  village[11][7] = '%';
+  village[11][8] = ' ';
+  village[11][9] = '&';
+  village[11][10] = '%';
+  village[11][11] = '^';
+  village[11][12] = '%';
+  village[11][13] = '^';
+  village[11][14] = ' ';
+  //========================================
+  //========================================
+  village[12][0] = '^';
+  village[12][1] = ' ';
+  village[12][2] = '^';
+  village[12][3] = '#';
+  village[12][4] = '^';
+  village[12][5] = '@';
+  village[12][6] = ' ';
+  village[12][7] = ' ';
+  village[12][8] = '%';
+  village[12][9] = '@';
+  village[12][10] = '#';
+  village[12][11] = '#';
+  village[12][12] = '#';
+  village[12][13] = ' ';
+  village[12][14] = '2';
+  //========================================
+  //========================================
+  cout << "????" << endl;
+  for (int i = 0; i < 13; i++)
+  {
+    for (int j = 0; j < 15; j++)
+    {
+      this->shm_p->arr[i][j] = this->village[i][j];
+    }
+  }
+  return;
+}

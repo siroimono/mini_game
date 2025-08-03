@@ -35,73 +35,51 @@ public:
 /*
 좀 있다가
 */
+struct shm_arr
+{
+  char arr[13][15];
+};
 
 class Ch
 {
 private:
+  map<int, bool> cmd_1 = {
+      {119, false}, {97, false}, {115, false}, {100, false}};
+
+  map<int, bool> cmd_2 = {
+      {259, false}, {260, false}, {258, false}, {261, false}};
+
+  struct shm_arr *shm_p;
+
+  int y_1;
+  int x_1;
+
+  int y_2;
+  int x_2;
+
 public:
   Ch();
   ~Ch();
 
-  virtual void set_pw() = 0;
-  virtual void set_pw_num() = 0;
-  virtual void set_sp() = 0;
+  void set_pw();
+  void set_pw_num();
+  void set_sp();
 
-  virtual void set_yx();
-  virtual void over() = 0;
+  void set_yx();
+  bool over_1(int cmd);
+  bool over_2(int cmd);
 
-  virtual void check_item() = 0;
-};
+  void check_item();
 
-class Ch_Dao : public Ch
-{
-private:
-  int pw;
-  int pw_num;
-  int sp;
+  bool check_map(int y, int x);
 
-  int y;
-  int x;
+  void set_cmd_1(int cmd);
+  void set_cmd_2(int cmd);
 
-  Item item;
+  void set_shm_p(struct shm_arr *shm_p);
 
-public:
-  Ch_Dao();
-  ~Ch_Dao();
-};
-
-class Ch_Baejji : public Ch
-{
-private:
-  int pw;
-  int pw_num;
-  int sp;
-
-  int y;
-  int x;
-
-  Item item;
-
-public:
-  Ch_Baejji();
-  ~Ch_Baejji();
-};
-
-class Ch_Lodumani : public Ch
-{
-private:
-  int pw;
-  int pw_num;
-  int sp;
-
-  int y;
-  int x;
-
-  Item item;
-
-public:
-  Ch_Lodumani();
-  ~Ch_Lodumani();
+  const pair<int, int> get_yx_1();
+  const pair<int, int> get_yx_2();
 };
 
 /*

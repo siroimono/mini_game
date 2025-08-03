@@ -1,6 +1,6 @@
 #pragma once
 //==========================================
-#include "Character.h"
+#include "Server.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -21,7 +21,6 @@
 #include <sys/mman.h>
 #include <sys/stat.h> // mode_t
 #include <sys/types.h>
-#include <sys/wait.h>
 #include <unistd.h> // write(), close()
 //=====================C=====================
 
@@ -30,19 +29,15 @@ using namespace std;
 class UI
 {
 private:
-  vector<vector<char>> village;
+  Sv &sv;
 
 public:
-  UI();
+  UI(Sv &sv);
   ~UI();
 
   void run();
-  void set_map();
-  void p_map();
 
   void control();
-
-  void stream_map();
 
   void set_character();
 };

@@ -1,5 +1,6 @@
 #pragma once
 //==========================================
+#include "Character.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -16,24 +17,39 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h> // mode_t
 #include <sys/types.h>
+#include <sys/wait.h>
 #include <unistd.h> // write(), close()
 //=====================C=====================
 
 using namespace std;
 
-class monitor
+class Sv
 {
 private:
+  vector<vector<char>> village;
+  struct shm_arr *shm_p;
+  Ch &ch;
+
+  pair<int, int> prev_yx_1;
+  pair<int, int> prev_yx_2;
+
 public:
-  monitor();
-  ~monitor();
+  Sv(Ch &ch);
+  ~Sv();
+
+  void open_s();
+
+  void set_map();
 
   void stream_map();
-};
-/*
-fork로 터미널 하나 생성해서
-해당 프로세스는 @초마다 clear + 공유공간 출력(map)
 
-*/
+  void update_map();
+
+  void set_cmd_1_Sv(int cmd);
+  void set_cmd_2_Sv(int cmd);
+
+  struct shm_arr *get_shm_p();
+};

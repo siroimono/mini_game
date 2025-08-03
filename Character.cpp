@@ -12,34 +12,222 @@ Item::~Item()
 
 Ch::Ch()
 {
+  this->y_1 = 0;
+  this->x_1 = 0;
+  this->y_2 = 12;
+  this->x_2 = 14;
 }
 Ch::~Ch()
 {
 }
 
-virtual void Character::set_yx();
+/*
+  vector<pair<string, bool>> command = {
+      {"up", false}, {"left", false}, {"down", false}, {"right", false}};
 
-Ch_Dao::Ch_Dao()
+*/
+/*
+void Ch::set_yx()
 {
+  auto it = find_if(this->command.begin(), this->command.end(),
+                    [](pair<string, bool> pa)
+                    {
+                      if (pa.second == true)
+                      {
+                        return true;
+                      }
+                      return false;
+                    });
+
+  if (this->over(it->first))
+  {
+    return;
+  }
 }
-Ch_Dao::~Ch_Dao()
+  */
+
+bool Ch::check_map(int y, int x)
 {
+  char mv_box = '%';
+  char emp = ' ';
+  char forest = '@';
+
+  if (this->shm_p->arr[y][x] == mv_box || this->shm_p->arr[y][x] == emp ||
+      this->shm_p->arr[y][x] == forest)
+  {
+    return false;
+  }
+
+  return true;
 }
 
-Ch_Baejji::Ch_Baejji()
+void Ch::set_cmd_1(int cmd)
 {
+  if (over_1(cmd))
+  {
+    cout << "don't move" << endl;
+    return;
+  }
+
+  if (this->cmd_1.empty())
+  {
+    this->cmd_1[cmd] = true;
+  }
+  else
+  {
+    this->cmd_1.clear();
+    this->cmd_1[cmd] = true;
+  }
+  return;
 }
 
-Ch_Baejji::~Ch_Baejji()
+void Ch::set_cmd_2(int cmd)
 {
+  if (over_2(cmd))
+  {
+    cout << "don't move" << endl;
+    return;
+  }
+
+  if (this->cmd_2.empty())
+  {
+    this->cmd_2[cmd] = true;
+  }
+  else
+  {
+    this->cmd_2.clear();
+    this->cmd_2[cmd] = true;
+  }
+  return;
 }
 
-Ch_Lodumani::Ch_Lodumani()
+bool Ch::over_1(int cmd)
 {
+  if (cmd == 119) // up
+  {
+    int ny = this->y_1 - 1;
+    if (ny >= 13 || ny < 0 || this->check_map(ny, this->x_1))
+    {
+      return true;
+    }
+    else
+    {
+      this->y_1 = ny;
+    }
+  }
+  else if (cmd == 97) // left
+  {
+    int nx = this->x_1 - 1;
+    if (nx >= 15 || nx < 0 || this->check_map(this->y_1, nx))
+    {
+      return true;
+    }
+    else
+    {
+      this->x_1 = nx;
+    }
+  }
+  else if (cmd == 115) // down
+  {
+    int ny = this->y_1 + 1;
+    if (ny >= 13 || ny < 0 || this->check_map(ny, this->x_1))
+    {
+      return true;
+    }
+    else
+    {
+      this->y_1 = ny;
+    }
+  }
+  else if (cmd == 100) // right
+  {
+    int nx = this->x_1 + 1;
+    if (nx >= 15 || nx < 0 || this->check_map(this->y_1, nx))
+    {
+      return true;
+    }
+    else
+    {
+      this->x_1 = nx;
+    }
+  }
+  return false;
 }
 
-Ch_Lodumani::~Ch_Lodumani()
+bool Ch::over_2(int cmd)
 {
+  if (cmd == 259) // up
+  {
+    int ny = this->y_2 - 1;
+    if (ny >= 13 || ny < 0 || this->check_map(ny, this->x_2))
+    {
+      return true;
+    }
+    else
+    {
+      this->y_2 = ny;
+    }
+  }
+  else if (cmd == 260) // left
+  {
+    int nx = this->x_2 - 1;
+    if (nx >= 15 || nx < 0 || this->check_map(this->y_2, nx))
+    {
+      return true;
+    }
+    else
+    {
+      this->x_2 = nx;
+    }
+  }
+  else if (cmd == 258) // down
+  {
+    int ny = this->y_2 + 1;
+    if (ny >= 13 || ny < 0 || this->check_map(ny, this->x_2))
+    {
+      return true;
+    }
+    else
+    {
+      this->y_2 = ny;
+    }
+  }
+  else if (cmd == 261) // right
+  {
+    int nx = this->x_2 + 1;
+    if (nx >= 15 || nx < 0 || this->check_map(this->y_2, nx))
+    {
+      return true;
+    }
+    else
+    {
+      this->x_2 = nx;
+    }
+  }
+  return false;
+}
+
+void Ch::set_shm_p(struct shm_arr *shm_p)
+{
+  this->shm_p = shm_p;
+}
+
+const pair<int, int> Ch::get_yx_1()
+{
+  pair<int, int> yx_1;
+  yx_1.first = this->y_1;
+  yx_1.second = this->x_1;
+
+  return yx_1;
+}
+
+const pair<int, int> Ch::get_yx_2()
+{
+  pair<int, int> yx_2;
+  yx_2.first = this->y_2;
+  yx_2.second = this->x_2;
+
+  return yx_2;
 }
 
 /*

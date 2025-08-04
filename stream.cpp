@@ -11,6 +11,7 @@
 #include <map>
 #include <stack>
 #include <string>
+#include <unordered_map>
 #include <vector>
 //====================C++===================
 
@@ -119,6 +120,14 @@ struct shm_arr
 
 int main()
 {
+  string red = "[31m";  // 1 물풍선 겹침
+  string blue = "[34m"; // 2 ''
+
+  string green = "[32m";  // @ 수풀
+  string pupple = "[35m"; // 못부시는 물체
+
+  string sky = "[36m"; // 부실 수 있는 물체
+
   int shm_fd = shm_open("/shm_map", O_RDONLY, 0);
   check_err::check("shm_open()", shm_fd, -1);
 
@@ -138,7 +147,9 @@ int main()
     {
       for (int j = 0; j < 15; j++)
       {
-        printf("%c", (*shm_p).arr[i][j]);
+        char tmp_c = (*shm_p).arr[i][j];
+        if (tmp_c == '')
+          printf("%c", (*shm_p).arr[i][j]);
       }
       printf("\n");
     }

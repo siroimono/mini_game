@@ -207,6 +207,28 @@ bool Ch::over_2(int cmd)
   return false;
 }
 
+void Ch::set_boom_1(int cmd)
+{
+  struct st_boom st_boom1;
+  st_boom1.pw = this->pw_1;
+  st_boom1.yx.first = this->y_1;
+  st_boom1.yx.second = this->x_1;
+
+  this->boom1.push_back(st_boom1);
+  return;
+}
+
+void Ch::set_boom_2(int cmd)
+{
+  struct st_boom st_boom2;
+  st_boom2.pw = this->pw_2;
+  st_boom2.yx.first = this->y_2;
+  st_boom2.yx.second = this->x_2;
+
+  this->boom2.push_back(st_boom2);
+  return;
+}
+
 void Ch::set_shm_p(struct shm_arr *shm_p)
 {
   this->shm_p = shm_p;

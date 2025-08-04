@@ -40,6 +40,13 @@ struct shm_arr
   char arr[13][15];
 };
 
+struct st_boom
+{
+  int t = 3;
+  pair<int, int> yx;
+  int pw;
+};
+
 class Ch
 {
 private:
@@ -51,11 +58,17 @@ private:
 
   struct shm_arr *shm_p;
 
+  vector<struct st_boom> boom1;
+  vector<struct st_boom> boom2;
+
   int y_1;
   int x_1;
 
   int y_2;
   int x_2;
+
+  int pw_1 = 1;
+  int pw_2 = 1;
 
 public:
   Ch();
@@ -75,6 +88,9 @@ public:
 
   void set_cmd_1(int cmd);
   void set_cmd_2(int cmd);
+
+  void set_boom_1(int cmd);
+  void set_boom_2(int cmd);
 
   void set_shm_p(struct shm_arr *shm_p);
 

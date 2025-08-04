@@ -46,10 +46,13 @@ public:
 
   void stream_map();
 
-  void update_map();
+  void update_map(int flag);
 
   void set_cmd_1_Sv(int cmd);
   void set_cmd_2_Sv(int cmd);
+
+  void set_boom_1_Sv(int cmd);
+  void set_boom_2_Sv(int cmd);
 
   struct shm_arr *get_shm_p();
 };

@@ -52,24 +52,63 @@ void Sv::stream_map()
   return;
 }
 
-void Sv::update_map()
+void Sv::update_map(int flag)
 {
-  pair<int, int> yx_1 = this->ch.get_yx_1();
-
-  if (yx_1 != this->prev_yx_1)
+  if (flag == 1)
   {
-    this->shm_p->arr[yx_1.first][yx_1.second] = '1';
-    this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = ' ';
-    this->prev_yx_1 = yx_1;
+    pair<int, int> yx_1 = this->ch.get_yx_1();
+
+    if (yx_1 != this->prev_yx_1)
+    {
+      this->shm_p->arr[yx_1.first][yx_1.second] = '1';
+
+      char tmp_c =
+          this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second];
+
+      if (tmp_c == '3')
+      {
+        this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = '*';
+      }
+      else if (tmp_c == '1')
+      {
+        this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = ' ';
+      }
+
+      this->prev_yx_1 = yx_1;
+    }
   }
-
-  pair<int, int> yx_2 = this->ch.get_yx_2();
-
-  if (yx_2 != this->prev_yx_2)
+  else if (flag == 2)
   {
-    this->shm_p->arr[yx_2.first][yx_2.second] = '2';
-    this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = ' ';
-    this->prev_yx_2 = yx_2;
+    pair<int, int> yx_2 = this->ch.get_yx_2();
+
+    if (yx_2 != this->prev_yx_2)
+    {
+      this->shm_p->arr[yx_2.first][yx_2.second] = '2';
+
+      char tmp_c =
+          this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second];
+
+      if (tmp_c == '4')
+      {
+        this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = '*';
+      }
+      else if (tmp_c == '2')
+      {
+        this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = ' ';
+      }
+
+      this->prev_yx_2 = yx_2;
+    }
+  }
+  else if (flag == 3)
+  {
+    pair<int, int> yx_1 = this->ch.get_yx_1();
+    this->shm_p->arr[yx_1.first][yx_1.second] = '3';
+  }
+  else if (flag == 4)
+  {
+    pair<int, int> yx_2 = this->ch.get_yx_2();
+    this->shm_p->arr[yx_2.first][yx_2.second] = '4';
   }
 
   return;
@@ -87,6 +126,18 @@ void Sv::set_cmd_1_Sv(int cmd)
 void Sv::set_cmd_2_Sv(int cmd)
 {
   this->ch.set_cmd_2(cmd);
+  return;
+}
+
+void Sv::set_boom_1_Sv(int cmd)
+{
+  this->ch.set_boom_1(cmd);
+  return;
+}
+
+void Sv::set_boom_2_Sv(int cmd)
+{
+  this->ch.set_boom_2(cmd);
   return;
 }
 

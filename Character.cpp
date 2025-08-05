@@ -46,14 +46,75 @@ void Ch::set_yx()
 }
   */
 
-bool Ch::check_map(int y, int x)
+bool Ch::check_map(const int &y, const int &x, const int &cmd, const int &flag)
 {
   char mv_box = '%';
   char emp = ' ';
   char forest = '@';
+  if (this->shm_p->arr[y][x] == mv_box && flag == 1)
+  {
+    if (cmd == 119)
+    {
+      if ((y - 1) < 13 && (y - 1) >= 0 && this->shm_p->arr[y - 1][x] == emp)
+      {
+        return false;
+      }
+    }
+    else if (cmd == 97)
+    {
+      if ((x - 1) < 15 && (x - 1) >= 0 && this->shm_p->arr[y][x - 1] == emp)
+      {
+        return false;
+      }
+    }
+    else if (cmd == 115)
+    {
+      if ((y + 1) < 13 && (y + 1) >= 0 && this->shm_p->arr[y + 1][x] == emp)
+      {
+        return false;
+      }
+    }
+    else if (cmd == 100)
+    {
+      if ((x + 1) < 15 && (x + 1) >= 0 && this->shm_p->arr[y][x + 1] == emp)
+      {
+        return false;
+      }
+    }
+  }
+  else if (flag == 2)
+  {
+    if (cmd == 259)
+    {
+      if ((y - 1) < 13 && (y - 1) >= 0 && this->shm_p->arr[y - 1][x] == emp)
+      {
+        return false;
+      }
+    }
+    else if (cmd == 260)
+    {
+      if ((x - 1) < 15 && (x - 1) >= 0 && this->shm_p->arr[y][x - 1] == emp)
+      {
+        return false;
+      }
+    }
+    else if (cmd == 258)
+    {
+      if ((y + 1) < 13 && (y + 1) >= 0 && this->shm_p->arr[y + 1][x] == emp)
+      {
+        return false;
+      }
+    }
+    else if (cmd == 261)
+    {
+      if ((x + 1) < 15 && (x + 1) >= 0 && this->shm_p->arr[y][x + 1] == emp)
+      {
+        return false;
+      }
+    }
+  }
 
-  if (this->shm_p->arr[y][x] == mv_box || this->shm_p->arr[y][x] == emp ||
-      this->shm_p->arr[y][x] == forest)
+  if (this->shm_p->arr[y][x] == emp || this->shm_p->arr[y][x] == forest)
   {
     return false;
   }
@@ -61,9 +122,9 @@ bool Ch::check_map(int y, int x)
   return true;
 }
 
-void Ch::set_cmd_1(int cmd)
+void Ch::set_cmd_1(const int &cmd, const int &flag)
 {
-  if (over_1(cmd))
+  if (over_1(cmd, flag))
   {
     cout << "don't move" << endl;
     return;
@@ -81,9 +142,9 @@ void Ch::set_cmd_1(int cmd)
   return;
 }
 
-void Ch::set_cmd_2(int cmd)
+void Ch::set_cmd_2(const int &cmd, const int &flag)
 {
-  if (over_2(cmd))
+  if (over_2(cmd, flag))
   {
     cout << "don't move" << endl;
     return;
@@ -101,12 +162,12 @@ void Ch::set_cmd_2(int cmd)
   return;
 }
 
-bool Ch::over_1(int cmd)
+bool Ch::over_1(const int &cmd, const int &flag)
 {
   if (cmd == 119) // up
   {
     int ny = this->y_1 - 1;
-    if (ny >= 13 || ny < 0 || this->check_map(ny, this->x_1))
+    if (ny >= 13 || ny < 0 || this->check_map(ny, this->x_1, cmd, flag))
     {
       return true;
     }
@@ -118,7 +179,7 @@ bool Ch::over_1(int cmd)
   else if (cmd == 97) // left
   {
     int nx = this->x_1 - 1;
-    if (nx >= 15 || nx < 0 || this->check_map(this->y_1, nx))
+    if (nx >= 15 || nx < 0 || this->check_map(this->y_1, nx, cmd, flag))
     {
       return true;
     }
@@ -130,7 +191,7 @@ bool Ch::over_1(int cmd)
   else if (cmd == 115) // down
   {
     int ny = this->y_1 + 1;
-    if (ny >= 13 || ny < 0 || this->check_map(ny, this->x_1))
+    if (ny >= 13 || ny < 0 || this->check_map(ny, this->x_1, cmd, flag))
     {
       return true;
     }
@@ -142,7 +203,7 @@ bool Ch::over_1(int cmd)
   else if (cmd == 100) // right
   {
     int nx = this->x_1 + 1;
-    if (nx >= 15 || nx < 0 || this->check_map(this->y_1, nx))
+    if (nx >= 15 || nx < 0 || this->check_map(this->y_1, nx, cmd, flag))
     {
       return true;
     }
@@ -154,12 +215,12 @@ bool Ch::over_1(int cmd)
   return false;
 }
 
-bool Ch::over_2(int cmd)
+bool Ch::over_2(const int &cmd, const int &flag)
 {
   if (cmd == 259) // up
   {
     int ny = this->y_2 - 1;
-    if (ny >= 13 || ny < 0 || this->check_map(ny, this->x_2))
+    if (ny >= 13 || ny < 0 || this->check_map(ny, this->x_2, cmd, flag))
     {
       return true;
     }
@@ -171,7 +232,7 @@ bool Ch::over_2(int cmd)
   else if (cmd == 260) // left
   {
     int nx = this->x_2 - 1;
-    if (nx >= 15 || nx < 0 || this->check_map(this->y_2, nx))
+    if (nx >= 15 || nx < 0 || this->check_map(this->y_2, nx, cmd, flag))
     {
       return true;
     }
@@ -183,7 +244,7 @@ bool Ch::over_2(int cmd)
   else if (cmd == 258) // down
   {
     int ny = this->y_2 + 1;
-    if (ny >= 13 || ny < 0 || this->check_map(ny, this->x_2))
+    if (ny >= 13 || ny < 0 || this->check_map(ny, this->x_2, cmd, flag))
     {
       return true;
     }
@@ -195,7 +256,7 @@ bool Ch::over_2(int cmd)
   else if (cmd == 261) // right
   {
     int nx = this->x_2 + 1;
-    if (nx >= 15 || nx < 0 || this->check_map(this->y_2, nx))
+    if (nx >= 15 || nx < 0 || this->check_map(this->y_2, nx, cmd, flag))
     {
       return true;
     }
@@ -207,26 +268,60 @@ bool Ch::over_2(int cmd)
   return false;
 }
 
-void Ch::set_boom_1(int cmd)
+void Ch::set_boom_1(const int &cmd)
 {
   struct st_boom st_boom1;
   st_boom1.pw = this->pw_1;
   st_boom1.yx.first = this->y_1;
   st_boom1.yx.second = this->x_1;
+  st_boom1.ox = true;
 
   this->boom1.push_back(st_boom1);
   return;
 }
 
-void Ch::set_boom_2(int cmd)
+void Ch::set_boom_2(const int &cmd)
 {
   struct st_boom st_boom2;
   st_boom2.pw = this->pw_2;
   st_boom2.yx.first = this->y_2;
   st_boom2.yx.second = this->x_2;
+  st_boom2.ox = true;
 
   this->boom2.push_back(st_boom2);
   return;
+}
+
+vector<struct st_boom> &Ch::get_boom_1()
+{
+  if (!this->boom1.empty())
+  {
+    return this->boom1;
+  }
+
+  static vector<struct st_boom> void_v;
+  return void_v;
+}
+
+vector<struct st_boom> &Ch::get_boom_2()
+{
+  if (!this->boom2.empty())
+  {
+    return this->boom2;
+  }
+
+  static vector<struct st_boom> void_v;
+  return void_v;
+}
+
+const int &Ch::get_pw_1()
+{
+  return this->pw_1;
+}
+
+const int &Ch::get_pw_2()
+{
+  return this->pw_2;
 }
 
 void Ch::set_shm_p(struct shm_arr *shm_p)

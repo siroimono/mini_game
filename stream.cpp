@@ -118,15 +118,52 @@ struct shm_arr
   char arr[13][15];
 };
 
+void col_compare(string &col, const char &tmp_c)
+{
+  string red = "\033[31m";  // 1 물풍선 겹침
+  string blue = "\033[34m"; // 2 ''
+
+  string green = "\033[32m";  // @ 수풀
+  string pupple = "\033[35m"; // 못부시는 물체
+
+  string sky = "\033[36m"; // 부실 수 있는 물체
+
+  string reset = "\033[0m"; // 부실 수 있는 물체
+
+  if (tmp_c == '3')
+  {
+    col = red;
+  }
+  else if (tmp_c == '4')
+  {
+    col = blue;
+  }
+  else if (tmp_c == '^' || tmp_c == '&')
+  {
+    col = pupple;
+  }
+  else if (tmp_c == '@')
+  {
+    col = green;
+  }
+  else if (tmp_c == '#' || tmp_c == '%')
+  {
+    col = sky;
+  }
+  return;
+}
+
 int main()
 {
-  string red = "[31m";  // 1 물풍선 겹침
-  string blue = "[34m"; // 2 ''
+  const char *red = "\033[31m";  // 1 물풍선 겹침
+  const char *blue = "\033[34m"; // 2 ''
 
-  string green = "[32m";  // @ 수풀
-  string pupple = "[35m"; // 못부시는 물체
+  const char *green = "\033[32m";  // @ 수풀
+  const char *pupple = "\033[35m"; // 못부시는 물체
 
-  string sky = "[36m"; // 부실 수 있는 물체
+  const char *sky = "\033[36m"; // 부실 수 있는 물체
+
+  const char *reset = "\033[0m"; // 부실 수 있는 물체
 
   int shm_fd = shm_open("/shm_map", O_RDONLY, 0);
   check_err::check("shm_open()", shm_fd, -1);
@@ -138,7 +175,9 @@ int main()
   int fps = 30;
   int fps_ms = 1000 / fps;
 
-  sleep(10);
+  // string col;
+
+  sleep(5);
   while (1)
   {
     auto t_start = chrono::steady_clock::now();
@@ -148,8 +187,32 @@ int main()
       for (int j = 0; j < 15; j++)
       {
         char tmp_c = (*shm_p).arr[i][j];
-        if (tmp_c == '')
-          printf("%c", (*shm_p).arr[i][j]);
+        // col_compare(col, tmp_c);
+
+        if (tmp_c == '3')
+        {
+          printf("%s%c%s", red, tmp_c, reset);
+        }
+        else if (tmp_c == '4')
+        {
+          printf("%s%c%s", blue, tmp_c, reset);
+        }
+        else if (tmp_c == '^' || tmp_c == '&')
+        {
+          printf("%s%c%s", pupple, tmp_c, reset);
+        }
+        else if (tmp_c == '@')
+        {
+          printf("%s%c%s", green, tmp_c, reset);
+        }
+        else if (tmp_c == '#' || tmp_c == '%')
+        {
+          printf("%s%c%s", sky, tmp_c, reset);
+        }
+        else
+        {
+          printf("%c", tmp_c);
+        }
       }
       printf("\n");
     }

@@ -27,7 +27,7 @@ void UI::run()
 
   if (buf == "y" || buf == "Y" || buf.empty())
   {
-    this->sv.set_map();
+    // this->sv.set_map();
     // p_map();
 
     this->control();
@@ -58,26 +58,26 @@ void UI::control()
     printw("%d", ch);
     if (ch == 119 || ch == 97 || ch == 115 || ch == 100)
     {
-      this->sv.set_cmd_1_Sv(ch);
       flag = 1;
+      this->sv.set_cmd_1_Sv(ch, flag);
     }
     else if (ch == 259 || ch == 260 || ch == 258 || ch == 261)
     {
-      this->sv.set_cmd_2_Sv(ch);
       flag = 2;
+      this->sv.set_cmd_2_Sv(ch, flag);
     }
     else if (ch == 103)
     {
-      this->sv.set_boom_1_Sv(ch);
       flag = 3;
+      this->sv.set_boom_1_Sv(ch);
     }
     else if (ch == 39)
     {
-      this->sv.set_boom_2_Sv(ch);
       flag = 4;
+      this->sv.set_boom_2_Sv(ch);
     }
 
-    this->sv.update_map(flag);
+    this->sv.update_map(flag, ch);
   }
   sg.sig_unlock();
 

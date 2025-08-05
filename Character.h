@@ -6,6 +6,7 @@
 #include <exception>
 #include <iostream>
 #include <map>
+#include <queue>
 #include <stack>
 #include <string>
 #include <vector>
@@ -42,9 +43,10 @@ struct shm_arr
 
 struct st_boom
 {
-  int t = 3;
+  int t = 5;
   pair<int, int> yx;
   int pw;
+  bool ox;
 };
 
 class Ch
@@ -67,8 +69,8 @@ private:
   int y_2;
   int x_2;
 
-  int pw_1 = 1;
-  int pw_2 = 1;
+  int pw_1 = 4;
+  int pw_2 = 4;
 
 public:
   Ch();
@@ -79,18 +81,24 @@ public:
   void set_sp();
 
   void set_yx();
-  bool over_1(int cmd);
-  bool over_2(int cmd);
+  bool over_1(const int &cmd, const int &flag);
+  bool over_2(const int &cmd, const int &flag);
 
   void check_item();
 
-  bool check_map(int y, int x);
+  bool check_map(const int &y, const int &x, const int &cmd, const int &flag);
 
-  void set_cmd_1(int cmd);
-  void set_cmd_2(int cmd);
+  void set_cmd_1(const int &cmd, const int &flag);
+  void set_cmd_2(const int &cmd, const int &flag);
 
-  void set_boom_1(int cmd);
-  void set_boom_2(int cmd);
+  void set_boom_1(const int &cmd);
+  void set_boom_2(const int &cmd);
+
+  vector<struct st_boom> &get_boom_1();
+  vector<struct st_boom> &get_boom_2();
+
+  const int &get_pw_1();
+  const int &get_pw_2();
 
   void set_shm_p(struct shm_arr *shm_p);
 

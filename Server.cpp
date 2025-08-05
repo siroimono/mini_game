@@ -1,5 +1,6 @@
 #include "Server.h"
 #include "Support.h"
+#include <csignal>
 
 Sv::Sv(Ch &ch) : ch(ch)
 {
@@ -34,7 +35,7 @@ void Sv::open_s()
 
   if (pid == 0)
   {
-    sleep(3);
+    sleep(1);
     this->stream_map();
   }
 
@@ -52,7 +53,54 @@ void Sv::stream_map()
   return;
 }
 
-void Sv::update_map(int flag)
+void Sv::update_mv_box(const int &flag, const int &cmd,
+                       const pair<int, int> &yx)
+{
+  int y = yx.first;
+  int x = yx.second;
+
+  if (flag == 1)
+  {
+    if (cmd == 119)
+    {
+      this->shm_p->arr[y - 1][x] = '%';
+    }
+    else if (cmd == 97)
+    {
+      this->shm_p->arr[y][x - 1] = '%';
+    }
+    else if (cmd == 115)
+    {
+      this->shm_p->arr[y + 1][x] = '%';
+    }
+    else if (cmd == 100)
+    {
+      this->shm_p->arr[y][x + 1] = '%';
+    }
+  }
+  else if (flag == 2)
+  {
+    if (cmd == 259)
+    {
+      this->shm_p->arr[y - 1][x] = '%';
+    }
+    else if (cmd == 260)
+    {
+      this->shm_p->arr[y][x - 1] = '%';
+    }
+    else if (cmd == 258)
+    {
+      this->shm_p->arr[y + 1][x] = '%';
+    }
+    else if (cmd == 261)
+    {
+      this->shm_p->arr[y][x + 1] = '%';
+    }
+  }
+  return;
+}
+
+void Sv::update_map(const int &flag, const int &cmd)
 {
   if (flag == 1)
   {
@@ -60,7 +108,20 @@ void Sv::update_map(int flag)
 
     if (yx_1 != this->prev_yx_1)
     {
-      this->shm_p->arr[yx_1.first][yx_1.second] = '1';
+      char *p_c = &this->shm_p->arr[yx_1.first][yx_1.second];
+      if (*p_c == '@')
+      {
+        *p_c = '@';
+      }
+      else if (*p_c == '%')
+      {
+        *p_c = '1';
+        this->update_mv_box(flag, cmd, yx_1);
+      }
+      else
+      {
+        *p_c = '1';
+      }
 
       char tmp_c =
           this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second];
@@ -83,10 +144,23 @@ void Sv::update_map(int flag)
 
     if (yx_2 != this->prev_yx_2)
     {
-      this->shm_p->arr[yx_2.first][yx_2.second] = '2';
+      char *p_c = &this->shm_p->arr[yx_2.first][yx_2.second];
+      if (*p_c == '@')
+      {
+        *p_c = '@';
+      }
+      else if (*p_c == '%')
+      {
+        *p_c = '2';
+        this->update_mv_box(flag, cmd, yx_2);
+      }
+      else
+      {
+        *p_c = '2';
+      }
 
       char tmp_c =
-          this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second];
+          this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second];
 
       if (tmp_c == '4')
       {
@@ -114,28 +188,217 @@ void Sv::update_map(int flag)
   return;
 }
 
-// 전 캐릭터 위치 저장해서 이동 후
-// 전 위치 공백으로 변경해줌 -> 반복
-
-void Sv::set_cmd_1_Sv(int cmd)
+void Sv::boom_check_map()
 {
-  this->ch.set_cmd_1(cmd);
+  pthread_t tid;
+  int ret_th = pthread_create(&tid, NULL, th_func, (void *)this);
+
+  /*
+  struct sigaction st_sigaction = {};
+  st_sigaction.sa_flags = SA_SIGINFO;
+  st_sigaction.sa_sigaction = sig_al_func;
+
+  int ret_sigaction = sigaction(15, &st_sigaction, NULL);
+  check_err::check("Sv::th_func() -> sigaction()", ret_sigaction, -1);
+  */
+
+  struct itimerval st_itimerval = {};
+
+  struct timeval st_timeval = {};
+  st_timeval.tv_sec = 1;
+
+  st_itimerval.it_interval = st_timeval;
+  st_itimerval.it_value = st_timeval;
+
+  int ret_setitimer = setitimer(ITIMER_REAL, &st_itimerval, NULL);
+  check_err::check("Sv::boom_check_map() -> setitimer()", ret_setitimer, -1);
+
+  return;
+}
+// 프로세스의 메인 쓰레드는 컨트롤에서 루프 돌고있고 시그널 막혀있음
+// 그러므로 여기서 멀티 쓰레드 돌리면
+// 멀티 쓰레드에서 시그널 처리함.
+
+void *Sv::th_func(void *vp)
+{
+  Sv *this_p = (Sv *)vp;
+
+  sigset_t st_sigset = {};
+  sigemptyset(&st_sigset);
+  sigaddset(&st_sigset, SIGALRM);
+
+  while (1)
+  {
+    int sig_num = 0;
+    int ret_sigwait = sigwait(&st_sigset, &sig_num);
+    if (ret_sigwait != 0)
+    {
+      ret_sigwait = -1;
+    }
+    check_err::check("Sv::th_func() -> sigwait()", ret_sigwait, -1);
+
+    this_p->update_boom_map_1();
+  }
+
+  return NULL;
+}
+
+void Sv::update_boom_map_1()
+{
+  vector<struct st_boom> boom1 = this->ch.get_boom_1();
+  if (boom1.empty())
+  {
+    return;
+  }
+  else
+  {
+    for (auto &v : boom1)
+    {
+      v.t--;
+      if (v.t <= 0 && v.ox == true)
+      {
+        v.ox = false;
+      }
+    }
+  }
   return;
 }
 
-void Sv::set_cmd_2_Sv(int cmd)
+bool Sv::boom_over(const int &y, const int &x)
 {
-  this->ch.set_cmd_2(cmd);
+  if (y < 0 || y >= 13 || x < 0 || x >= 15)
+  {
+    return true;
+  }
+  return false;
+}
+
+void Sv::boom_boom_1(struct st_boom &boom)
+{
+  this->visitor.assign(13, vector<int>(15, -1));
+  queue<pair<int, int>> q;
+  q.push({boom.yx});
+  visitor[q.front().first][q.front().second] = 1;
+  this->shm_p->arr[q.front().first][q.front().second] = 'W';
+
+  while (!q.empty())
+  {
+    unordered_map<int, bool> un_mp = {
+        {8, false}, {6, false}, {2, false}, {4, false}};
+    int cy = q.front().first;
+    int cx = q.front().second;
+    q.pop();
+
+    for (int i = 0; i < this->ch.get_pw_1(); i++)
+    {
+      int ny = cy + dy[i];
+      int nx = cx + dx[i];
+
+      if (dy[i] < 0 && un_mp[8] == true)
+      {
+        continue;
+      }
+      else if (dx[i] >= 1 && un_mp[6] == true)
+      {
+        continue;
+      }
+      else if (dy[i] >= 1 && un_mp[2] == true)
+      {
+        continue;
+      }
+      else if (dx[i] < 0 && un_mp[4] == true)
+      {
+        continue;
+      }
+
+      if (this->boom_over(ny, nx) || this->shm_p->arr[ny][nx] == '^' ||
+          this->shm_p->arr[ny][nx] == '&' || this->shm_p->arr[ny][nx] == 'W')
+      {
+        if (dy[i] < 0 && dx[i] == 0)
+        {
+          un_mp[8] = true;
+        }
+        else if (dy[i] == 0 && dx[i] >= 1)
+        {
+          un_mp[6] = true;
+        }
+        else if (dy[i] >= 1 && dx[i] == 0)
+        {
+          un_mp[2] = true;
+        }
+        else if (dy[i] == 0 && dx[i] < 0)
+        {
+          un_mp[4] = true;
+        }
+        continue;
+      }
+      else if (this->shm_p->arr[ny][nx] == '*')
+      {
+
+        q.push({ny, nx});
+        visitor[ny][nx] = 1;
+        this->shm_p->arr[ny][nx] = 'W';
+        // 이게 누구 풍선인지 어떻게 구별하지?
+        // 풍선 백터 까보는 방법밖에 없나
+      }
+      else if (this->shm_p->arr[ny][nx] == ' ')
+      {
+        visitor
+      }
+    }
+  }
+}
+/*
+빈 공간 : 그냥 비워둠
+집(못부심) : ^
+레고블럭 : #
+밀리는 상자 : %
+나무(못부심) : &
+수풀 : @
+*/
+
+/*
+t 0 된 얘 있으면
+근대 폭탄 터지면서 그 물줄기가 좀 보여야 대는거 아님?
+물줄기 생성했다가 다시 삭제 시켜야대는대
+...
+다음 알람 오기 전까지 물줄기 맵에 유지시키고
+다음 알람 오면 그 떄 전에 물줄기 삭제 시키고
+이런식으로?
+
+폭탄 터지고 다른 물풍선에 닿으면 그 물풍선도 터져야댐
+이거 어떻게?
+-> 터지면 해당 좌표 기준 4방향 pw 검사 해서 닿는 물풍선 있으면 터트리기
+
+물풍선 대기시간 5초
+물줄기 보이는 시간 1초
+
+상대 물풍선 터진 것도 내 물풍선이랑 상호작용 해야댐
+
+void Sv::sig_al_func(int sig, siginfo_t *info, void *vp)
+{
+}
+*/
+
+void Sv::set_cmd_1_Sv(const int &cmd, const int &flag)
+{
+  this->ch.set_cmd_1(cmd, flag);
   return;
 }
 
-void Sv::set_boom_1_Sv(int cmd)
+void Sv::set_cmd_2_Sv(const int &cmd, const int &flag)
+{
+  this->ch.set_cmd_2(cmd, flag);
+  return;
+}
+
+void Sv::set_boom_1_Sv(const int &cmd)
 {
   this->ch.set_boom_1(cmd);
   return;
 }
 
-void Sv::set_boom_2_Sv(int cmd)
+void Sv::set_boom_2_Sv(const int &cmd)
 {
   this->ch.set_boom_2(cmd);
   return;
@@ -157,6 +420,7 @@ void Sv::set_map()
   나무(못부심) : &
   수풀 : @
   */
+
   this->village.assign(13, vector<char>(15));
   //========================================
   village[0][0] = '1';
@@ -175,7 +439,8 @@ void Sv::set_map()
   village[0][13] = ' ';
   village[0][14] = '^';
   //========================================
-  village[1][0] = ' ';
+  // village[1][0] = ' ';
+  village[1][0] = '@';
   village[1][1] = '^';
   village[1][2] = '%';
   village[1][3] = '^';
@@ -358,7 +623,8 @@ void Sv::set_map()
   village[11][11] = '^';
   village[11][12] = '%';
   village[11][13] = '^';
-  village[11][14] = ' ';
+  // village[11][14] = ' ';
+  village[11][14] = '%';
   //========================================
   //========================================
   village[12][0] = '^';
@@ -378,7 +644,6 @@ void Sv::set_map()
   village[12][14] = '2';
   //========================================
   //========================================
-  cout << "????" << endl;
   for (int i = 0; i < 13; i++)
   {
     for (int j = 0; j < 15; j++)

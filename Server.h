@@ -59,9 +59,10 @@ public:
   static void *th_func(void *vp);
   // static void sig_al_func(int sig, siginfo_t *info, void *vp);
 
-  void update_boom_map_1();
-  void boom_boom_1(struct st_boom &boom);
+  void update_boom_map();
+  void boom_boom(struct st_boom &boom);
   bool boom_over(const int &y, const int &x);
+  struct st_boom &boom_join(pair<int, int> &yx);
 
   void update_map(const int &flag, const int &cmd);
   void update_mv_box(const int &flag, const int &cmd, const pair<int, int> &yx);
@@ -71,6 +72,9 @@ public:
 
   void set_boom_1_Sv(const int &cmd);
   void set_boom_2_Sv(const int &cmd);
+
+  const bool &get_flag_ch_1_Sv();
+  const bool &get_flag_ch_2_Sv();
 
   struct shm_arr *get_shm_p();
 };

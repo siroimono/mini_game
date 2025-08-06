@@ -46,6 +46,16 @@ void Ch::set_yx()
 }
   */
 
+void Ch::set_flag_ch_1(bool set_set)
+{
+  this->flag_ch_1 = set_set;
+}
+
+void Ch::set_flag_ch_2(bool set_set)
+{
+  this->flag_ch_2 = set_set;
+}
+
 bool Ch::check_map(const int &y, const int &x, const int &cmd, const int &flag)
 {
   char mv_box = '%';
@@ -270,13 +280,14 @@ bool Ch::over_2(const int &cmd, const int &flag)
 
 void Ch::set_boom_1(const int &cmd)
 {
+  cout << "yes boom" << endl;
   struct st_boom st_boom1;
   st_boom1.pw = this->pw_1;
   st_boom1.yx.first = this->y_1;
   st_boom1.yx.second = this->x_1;
   st_boom1.ox = true;
 
-  this->boom1.push_back(st_boom1);
+  this->boom_all.push_back(st_boom1);
   return;
 }
 
@@ -288,26 +299,15 @@ void Ch::set_boom_2(const int &cmd)
   st_boom2.yx.second = this->x_2;
   st_boom2.ox = true;
 
-  this->boom2.push_back(st_boom2);
+  this->boom_all.push_back(st_boom2);
   return;
 }
 
-vector<struct st_boom> &Ch::get_boom_1()
+vector<struct st_boom> &Ch::get_boom()
 {
-  if (!this->boom1.empty())
+  if (!this->boom_all.empty())
   {
-    return this->boom1;
-  }
-
-  static vector<struct st_boom> void_v;
-  return void_v;
-}
-
-vector<struct st_boom> &Ch::get_boom_2()
-{
-  if (!this->boom2.empty())
-  {
-    return this->boom2;
+    return this->boom_all;
   }
 
   static vector<struct st_boom> void_v;
@@ -322,6 +322,16 @@ const int &Ch::get_pw_1()
 const int &Ch::get_pw_2()
 {
   return this->pw_2;
+}
+
+const bool &Ch::get_flag_ch_1()
+{
+  return this->flag_ch_1;
+}
+
+const bool &Ch::get_flag_ch_2()
+{
+  return this->flag_ch_2;
 }
 
 void Ch::set_shm_p(struct shm_arr *shm_p)

@@ -60,8 +60,9 @@ private:
 
   struct shm_arr *shm_p;
 
-  vector<struct st_boom> boom1;
-  vector<struct st_boom> boom2;
+  // vector<struct st_boom> boom1;
+  // vector<struct st_boom> boom2;
+  vector<struct st_boom> boom_all;
 
   int y_1;
   int x_1;
@@ -72,6 +73,9 @@ private:
   int pw_1 = 4;
   int pw_2 = 4;
 
+  bool flag_ch_1 = true;
+  bool flag_ch_2 = true;
+
 public:
   Ch();
   ~Ch();
@@ -79,6 +83,8 @@ public:
   void set_pw();
   void set_pw_num();
   void set_sp();
+  void set_flag_ch_1(bool set_set);
+  void set_flag_ch_2(bool set_set);
 
   void set_yx();
   bool over_1(const int &cmd, const int &flag);
@@ -94,11 +100,12 @@ public:
   void set_boom_1(const int &cmd);
   void set_boom_2(const int &cmd);
 
-  vector<struct st_boom> &get_boom_1();
-  vector<struct st_boom> &get_boom_2();
+  vector<struct st_boom> &get_boom();
 
   const int &get_pw_1();
   const int &get_pw_2();
+  const bool &get_flag_ch_1();
+  const bool &get_flag_ch_2();
 
   void set_shm_p(struct shm_arr *shm_p);
 

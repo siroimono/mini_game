@@ -39,6 +39,8 @@ void Sv::open_s()
     this->stream_map();
   }
 
+  this->boom_check_map();
+
   int stat;
   waitpid(pid, &stat, 0);
 }
@@ -106,72 +108,88 @@ void Sv::update_map(const int &flag, const int &cmd)
   {
     pair<int, int> yx_1 = this->ch.get_yx_1();
 
-    if (yx_1 != this->prev_yx_1)
+    char tmp_c =
+        this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second];
+
+    if (tmp_c != 'X')
     {
-      char *p_c = &this->shm_p->arr[yx_1.first][yx_1.second];
-      if (*p_c == '@')
+      if (yx_1 != this->prev_yx_1)
       {
-        *p_c = '@';
-      }
-      else if (*p_c == '%')
-      {
-        *p_c = '1';
-        this->update_mv_box(flag, cmd, yx_1);
-      }
-      else
-      {
-        *p_c = '1';
-      }
+        char *p_c = &this->shm_p->arr[yx_1.first][yx_1.second];
+        if (*p_c == '@')
+        {
+          *p_c = '@';
+        }
+        else if (*p_c == '%')
+        {
+          *p_c = '1';
+          this->update_mv_box(flag, cmd, yx_1);
+        }
+        else
+        {
+          *p_c = '1';
+        }
 
-      char tmp_c =
-          this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second];
+        /*
+        char tmp_c =
+            this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second];
+            */
 
-      if (tmp_c == '3')
-      {
-        this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = '*';
-      }
-      else if (tmp_c == '1')
-      {
-        this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = ' ';
-      }
+        if (tmp_c == '3')
+        {
+          this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = '*';
+        }
+        else if (tmp_c == '1')
+        {
+          this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = ' ';
+        }
 
-      this->prev_yx_1 = yx_1;
+        this->prev_yx_1 = yx_1;
+      }
     }
   }
   else if (flag == 2)
   {
     pair<int, int> yx_2 = this->ch.get_yx_2();
 
-    if (yx_2 != this->prev_yx_2)
+    char tmp_c =
+        this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second];
+
+    if (tmp_c != 'X')
     {
-      char *p_c = &this->shm_p->arr[yx_2.first][yx_2.second];
-      if (*p_c == '@')
+      if (yx_2 != this->prev_yx_2)
       {
-        *p_c = '@';
-      }
-      else if (*p_c == '%')
-      {
-        *p_c = '2';
-        this->update_mv_box(flag, cmd, yx_2);
-      }
-      else
-      {
-        *p_c = '2';
-      }
+        char *p_c = &this->shm_p->arr[yx_2.first][yx_2.second];
+        if (*p_c == '@')
+        {
+          *p_c = '@';
+        }
+        else if (*p_c == '%')
+        {
+          *p_c = '2';
+          this->update_mv_box(flag, cmd, yx_2);
+        }
+        else
+        {
+          *p_c = '2';
+        }
 
-      char tmp_c =
-          this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second];
+        /*
+        char tmp_c =
+            this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second];
+        */
 
-      if (tmp_c == '4')
-      {
-        this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = '*';
-      }
-      else if (tmp_c == '2')
-      {
-        this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = ' ';
-      }
+        if (tmp_c == '4')
+        {
+          this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = '*';
+        }
+        else if (tmp_c == '2')
+        {
+          this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = ' ';
+        }
 
-      this->prev_yx_2 = yx_2;
+        this->prev_yx_2 = yx_2;
+      }
     }
   }
   else if (flag == 3)
@@ -192,6 +210,7 @@ void Sv::boom_check_map()
 {
   pthread_t tid;
   int ret_th = pthread_create(&tid, NULL, th_func, (void *)this);
+  check_err::check("Sv::boom_check_map() -> pthread_create()", ret_th, -1);
 
   /*
   struct sigaction st_sigaction = {};
@@ -202,6 +221,24 @@ void Sv::boom_check_map()
   check_err::check("Sv::th_func() -> sigaction()", ret_sigaction, -1);
   */
 
+  return;
+}
+// 프로세스의 메인 쓰레드는 컨트롤에서 루프 돌고있고 시그널 막혀있음
+// 그러므로 여기서 멀티 쓰레드 돌리면
+// 멀티 쓰레드에서 시그널 처리함.
+
+void *Sv::th_func(void *vp)
+{
+  sleep(3);
+
+  Sv *this_p = (Sv *)vp;
+
+  sigset_t st_sigset = {};
+  sigemptyset(&st_sigset);
+  sigaddset(&st_sigset, SIGALRM);
+  int ret_p = pthread_sigmask(SIG_BLOCK, &st_sigset, NULL);
+  check_err::check("Sv::th_func() -> pthread_sigmask()", ret_p, -1);
+
   struct itimerval st_itimerval = {};
 
   struct timeval st_timeval = {};
@@ -211,54 +248,75 @@ void Sv::boom_check_map()
   st_itimerval.it_value = st_timeval;
 
   int ret_setitimer = setitimer(ITIMER_REAL, &st_itimerval, NULL);
-  check_err::check("Sv::boom_check_map() -> setitimer()", ret_setitimer, -1);
-
-  return;
-}
-// 프로세스의 메인 쓰레드는 컨트롤에서 루프 돌고있고 시그널 막혀있음
-// 그러므로 여기서 멀티 쓰레드 돌리면
-// 멀티 쓰레드에서 시그널 처리함.
-
-void *Sv::th_func(void *vp)
-{
-  Sv *this_p = (Sv *)vp;
-
-  sigset_t st_sigset = {};
-  sigemptyset(&st_sigset);
-  sigaddset(&st_sigset, SIGALRM);
+  check_err::check("Sv::th_func() -> setitimer()", ret_setitimer, -1);
 
   while (1)
   {
     int sig_num = 0;
     int ret_sigwait = sigwait(&st_sigset, &sig_num);
+
     if (ret_sigwait != 0)
     {
       ret_sigwait = -1;
     }
-    check_err::check("Sv::th_func() -> sigwait()", ret_sigwait, -1);
+    // check_err::check("Sv::th_func() -> sigwait()", ret_sigwait, -1);
 
-    this_p->update_boom_map_1();
+    this_p->update_boom_map();
   }
 
   return NULL;
 }
 
-void Sv::update_boom_map_1()
+void Sv::update_boom_map()
 {
-  vector<struct st_boom> boom1 = this->ch.get_boom_1();
-  if (boom1.empty())
+  cout << "Sv::update_boom_map()" << endl;
+
+  for (int i = 0; i < 13; i++)
   {
+    for (int j = 0; j < 15; j++)
+    {
+      if (this->shm_p->arr[i][j] == 'W')
+      {
+        this->shm_p->arr[i][j] = ' ';
+      }
+    }
+  }
+
+  vector<struct st_boom> &boom_all = this->ch.get_boom();
+  if (boom_all.empty())
+  {
+    cout << "if (boom_all.empty())" << endl;
     return;
   }
   else
   {
-    for (auto &v : boom1)
+    for (auto &v : boom_all)
     {
       v.t--;
+      cout << v.t << endl;
+      cout << v.ox << endl;
       if (v.t <= 0 && v.ox == true)
       {
+        // 풍선 시간 0 이하이고
+        // 현재 살아있는 풍선이면 상태 사망으로 변경
         v.ox = false;
+        boom_boom(v);
+        // 풍선 터지는거 구현
+        // 풍선 터진거 지우면..
+        // 시간 복잡도 더 안좋아 질 듯
+        // 어자피 한 겜에 풍선 몇 천개 터르릴것 도 아니고 걍 검사하자
       }
+    }
+    if (this->ch.get_flag_ch_1() == false)
+    {
+      pair<int, int> yx = this->ch.get_yx_1();
+      this->shm_p->arr[yx.first][yx.second] = 'X';
+    }
+
+    if (this->ch.get_flag_ch_2() == false)
+    {
+      pair<int, int> yx = this->ch.get_yx_2();
+      this->shm_p->arr[yx.first][yx.second] = 'X';
     }
   }
   return;
@@ -273,23 +331,25 @@ bool Sv::boom_over(const int &y, const int &x)
   return false;
 }
 
-void Sv::boom_boom_1(struct st_boom &boom)
+void Sv::boom_boom(struct st_boom &boom)
 {
+  cout << "Sv::boom_boom()" << endl;
   this->visitor.assign(13, vector<int>(15, -1));
-  queue<pair<int, int>> q;
-  q.push({boom.yx});
-  visitor[q.front().first][q.front().second] = 1;
-  this->shm_p->arr[q.front().first][q.front().second] = 'W';
+  queue<struct st_boom> q;
+  q.push(boom);
+  visitor[q.front().yx.first][q.front().yx.second] = 1;
+  this->shm_p->arr[q.front().yx.first][q.front().yx.second] = 'W';
 
   while (!q.empty())
   {
     unordered_map<int, bool> un_mp = {
         {8, false}, {6, false}, {2, false}, {4, false}};
-    int cy = q.front().first;
-    int cx = q.front().second;
+    int cy = q.front().yx.first;
+    int cx = q.front().yx.second;
+    int c_pw = q.front().pw;
     q.pop();
 
-    for (int i = 0; i < this->ch.get_pw_1(); i++)
+    for (int i = 0; i < c_pw; i++)
     {
       int ny = cy + dy[i];
       int nx = cx + dx[i];
@@ -312,7 +372,7 @@ void Sv::boom_boom_1(struct st_boom &boom)
       }
 
       if (this->boom_over(ny, nx) || this->shm_p->arr[ny][nx] == '^' ||
-          this->shm_p->arr[ny][nx] == '&' || this->shm_p->arr[ny][nx] == 'W')
+          this->shm_p->arr[ny][nx] == '&')
       {
         if (dy[i] < 0 && dx[i] == 0)
         {
@@ -330,24 +390,65 @@ void Sv::boom_boom_1(struct st_boom &boom)
         {
           un_mp[4] = true;
         }
+      }
+      else if (this->shm_p->arr[ny][nx] == 'W')
+      {
         continue;
       }
       else if (this->shm_p->arr[ny][nx] == '*')
       {
+        pair<int, int> yx;
+        yx.first = ny;
+        yx.second = nx;
 
-        q.push({ny, nx});
+        struct st_boom &boom_p = boom_join(yx);
+        boom_p.ox = false;
+        q.push(boom_p);
+
         visitor[ny][nx] = 1;
         this->shm_p->arr[ny][nx] = 'W';
-        // 이게 누구 풍선인지 어떻게 구별하지?
-        // 풍선 백터 까보는 방법밖에 없나
       }
-      else if (this->shm_p->arr[ny][nx] == ' ')
+      else if (this->shm_p->arr[ny][nx] == ' ' ||
+               this->shm_p->arr[ny][nx] == '#' ||
+               this->shm_p->arr[ny][nx] == '%' ||
+               this->shm_p->arr[ny][nx] == '@')
       {
-        visitor
+        visitor[ny][nx] = 1;
+        this->shm_p->arr[ny][nx] = 'W';
+      }
+      else if (this->shm_p->arr[ny][nx] == '1' ||
+               this->shm_p->arr[ny][nx] == '3')
+      {
+        this->ch.set_flag_ch_1(false);
+        visitor[ny][nx] = 1;
+        this->shm_p->arr[ny][nx] = 'W';
+      }
+      else if (this->shm_p->arr[ny][nx] == '2' ||
+               this->shm_p->arr[ny][nx] == '4')
+      {
+        this->ch.set_flag_ch_2(false);
+        visitor[ny][nx] = 1;
+        this->shm_p->arr[ny][nx] = 'W';
       }
     }
   }
 }
+
+struct st_boom &Sv::boom_join(pair<int, int> &yx)
+{
+  vector<struct st_boom> &boom_all = this->ch.get_boom();
+  auto it = find_if(boom_all.begin(), boom_all.end(),
+                    [&](struct st_boom bbb)
+                    {
+                      if (bbb.yx == yx)
+                      {
+                        return true;
+                      }
+                      return false;
+                    });
+  return *it;
+}
+
 /*
 빈 공간 : 그냥 비워둠
 집(못부심) : ^
@@ -407,6 +508,16 @@ void Sv::set_boom_2_Sv(const int &cmd)
 struct shm_arr *Sv::get_shm_p()
 {
   return this->shm_p;
+}
+
+const bool &Sv::get_flag_ch_1_Sv()
+{
+  return this->ch.get_flag_ch_1();
+}
+
+const bool &Sv::get_flag_ch_2_Sv()
+{
+  return this->ch.get_flag_ch_2();
 }
 
 void Sv::set_map()

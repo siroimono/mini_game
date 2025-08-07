@@ -92,7 +92,7 @@ bool Ch::check_map(const int &y, const int &x, const int &cmd, const int &flag)
       }
     }
   }
-  else if (flag == 2)
+  else if (this->shm_p->arr[y][x] == mv_box && flag == 2)
   {
     if (cmd == 259)
     {
@@ -303,15 +303,15 @@ void Ch::set_boom_2(const int &cmd)
   return;
 }
 
-vector<struct st_boom> &Ch::get_boom()
+vector<struct st_boom> *Ch::get_boom()
 {
   if (!this->boom_all.empty())
   {
-    return this->boom_all;
+    return &this->boom_all;
   }
 
   static vector<struct st_boom> void_v;
-  return void_v;
+  return &void_v;
 }
 
 const int &Ch::get_pw_1()

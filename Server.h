@@ -15,6 +15,7 @@
 #include <ctype.h>
 #include <fcntl.h> // open()
 #include <pthread.h>
+#include <semaphore.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,6 +46,8 @@ private:
   vector<int> dx = {0, 1,  0, -1, 0, 2,  0, -2, 0, 3,
                     0, -3, 0, 4,  0, -4, 0, 5,  0, -5};
 
+  sem_t *sem_h;
+
 public:
   Sv(Ch &ch);
   ~Sv();
@@ -60,9 +63,8 @@ public:
   // static void sig_al_func(int sig, siginfo_t *info, void *vp);
 
   void update_boom_map();
-  void boom_boom(struct st_boom &boom);
+  void boom_boom(struct st_boom *boom);
   bool boom_over(const int &y, const int &x);
-  struct st_boom &boom_join(pair<int, int> &yx);
 
   void update_map(const int &flag, const int &cmd);
   void update_mv_box(const int &flag, const int &cmd, const pair<int, int> &yx);
@@ -72,6 +74,10 @@ public:
 
   void set_boom_1_Sv(const int &cmd);
   void set_boom_2_Sv(const int &cmd);
+
+  void set_sem_p(sem_t *sem_h);
+
+  sem_t *get_sem_p();
 
   const bool &get_flag_ch_1_Sv();
   const bool &get_flag_ch_2_Sv();

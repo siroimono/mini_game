@@ -221,8 +221,8 @@ int main()
     auto off =
         chrono::duration_cast<chrono::milliseconds>(t_end - t_start).count();
 
-    // int i_sleep = fps_ms - off;
-    int i_sleep = 1000;
+    int i_sleep = fps_ms - off;
+    // int i_sleep = 1000;
 
     if (i_sleep > 0)
     {

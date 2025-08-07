@@ -30,6 +30,7 @@ class UI
 {
 private:
   Sv &sv;
+  sem_t *sem_h;
 
 public:
   UI(Sv &sv);
@@ -40,6 +41,8 @@ public:
   void control();
 
   void set_character();
+
+  void set_sem_p();
 };
 
 /*

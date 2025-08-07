@@ -1,6 +1,7 @@
 #include "Server.h"
 #include "Support.h"
 #include <csignal>
+#include <fcntl.h>
 
 Sv::Sv(Ch &ch) : ch(ch)
 {
@@ -38,6 +39,11 @@ void Sv::open_s()
     sleep(1);
     this->stream_map();
   }
+
+  sem_t *sem_h = sem_open("/sem_game", O_CREAT, 0755, 1);
+  check_err::check<sem_t *>("Sv::open_s() -> sem_open()", sem_h, (sem_t *)-1);
+
+  this->set_sem_p(sem_h);
 
   this->boom_check_map();
 
@@ -147,6 +153,37 @@ void Sv::update_map(const int &flag, const int &cmd)
         this->prev_yx_1 = yx_1;
       }
     }
+    else if (tmp_c == 'X')
+    {
+      if (yx_1 != this->prev_yx_1)
+      {
+        char *p_c = &this->shm_p->arr[yx_1.first][yx_1.second];
+        if (*p_c == '@')
+        {
+          *p_c = '@';
+        }
+        else if (*p_c == '%')
+        {
+          *p_c = 'X';
+          this->update_mv_box(flag, cmd, yx_1);
+        }
+        else
+        {
+          *p_c = 'X';
+        }
+
+        /*
+        char tmp_c =
+            this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second];
+            */
+
+        if (tmp_c == 'X')
+        {
+          this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = ' ';
+        }
+        this->prev_yx_1 = yx_1;
+      }
+    }
   }
   else if (flag == 2)
   {
@@ -174,11 +211,6 @@ void Sv::update_map(const int &flag, const int &cmd)
           *p_c = '2';
         }
 
-        /*
-        char tmp_c =
-            this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second];
-        */
-
         if (tmp_c == '4')
         {
           this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = '*';
@@ -190,17 +222,58 @@ void Sv::update_map(const int &flag, const int &cmd)
 
         this->prev_yx_2 = yx_2;
       }
+      else if (tmp_c == 'X')
+      {
+        if (yx_2 != this->prev_yx_2)
+        {
+          char *p_c = &this->shm_p->arr[yx_2.first][yx_2.second];
+          if (*p_c == '@')
+          {
+            *p_c = '@';
+          }
+          else if (*p_c == '%')
+          {
+            *p_c = 'X';
+            this->update_mv_box(flag, cmd, yx_2);
+          }
+          else
+          {
+            *p_c = 'X';
+          }
+
+          if (tmp_c == 'X')
+          {
+            this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] =
+                ' ';
+          }
+          this->prev_yx_2 = yx_2;
+        }
+      }
     }
   }
   else if (flag == 3)
   {
     pair<int, int> yx_1 = this->ch.get_yx_1();
-    this->shm_p->arr[yx_1.first][yx_1.second] = '3';
+    if (this->shm_p->arr[yx_1.first][yx_1.second] == '@')
+    {
+      this->shm_p->arr[yx_1.first][yx_1.second] = '@';
+    }
+    else
+    {
+      this->shm_p->arr[yx_1.first][yx_1.second] = '3';
+    }
   }
   else if (flag == 4)
   {
     pair<int, int> yx_2 = this->ch.get_yx_2();
-    this->shm_p->arr[yx_2.first][yx_2.second] = '4';
+    if (this->shm_p->arr[yx_2.first][yx_2.second] == '@')
+    {
+      this->shm_p->arr[yx_2.first][yx_2.second] = '@';
+    }
+    else
+    {
+      this->shm_p->arr[yx_2.first][yx_2.second] = '4';
+    }
   }
 
   return;
@@ -223,9 +296,20 @@ void Sv::boom_check_map()
 
   return;
 }
-// 프로세스의 메인 쓰레드는 컨트롤에서 루프 돌고있고 시그널 막혀있음
-// 그러므로 여기서 멀티 쓰레드 돌리면
-// 멀티 쓰레드에서 시그널 처리함.
+
+// 풍선 같이 터지는거 -> 큐에 해당 풍선 추가해서 같이 작업은댐
+// 그런대 같이 터진다음에 연쇄로 터지는 풍선 한번 더 터짐 ...
+// -> 해결함 (조건 누락)
+
+// 맵 먹히는 버그 <- 코드 실수 // 수정함
+
+// X일 때 이동은 대는대 1초 단위로 업데이트댐 .. 끊김
+
+// 우선 붐업뎃이랑 그냥 업뎃이랑 이 2개 쓰레드 동기화 부터 시켜야댐
+// -> 동기화 시킴
+
+// 수풀에 풍선 설치하면 수풀 사라짐
+// -> 코드 추가
 
 void *Sv::th_func(void *vp)
 {
@@ -259,9 +343,15 @@ void *Sv::th_func(void *vp)
     {
       ret_sigwait = -1;
     }
-    // check_err::check("Sv::th_func() -> sigwait()", ret_sigwait, -1);
+
+    // check_err::check("Sv::th_func() -> sigwait()", ret_sigwait, -1);'
+    sem_wait(this_p->sem_h);
+    // check_err::check("Sv::th_func() -> sem_wait()", ret_sem_wait, -1);
 
     this_p->update_boom_map();
+
+    sem_post(this_p->sem_h);
+    // check_err::check("Sv::th_func() -> sem_post()", ret_sem_post, -1);
   }
 
   return NULL;
@@ -269,7 +359,7 @@ void *Sv::th_func(void *vp)
 
 void Sv::update_boom_map()
 {
-  cout << "Sv::update_boom_map()" << endl;
+  // cout << "Sv::update_boom_map()" << endl;
 
   for (int i = 0; i < 13; i++)
   {
@@ -282,25 +372,23 @@ void Sv::update_boom_map()
     }
   }
 
-  vector<struct st_boom> &boom_all = this->ch.get_boom();
-  if (boom_all.empty())
+  vector<struct st_boom> *boom_all = this->ch.get_boom();
+  if (boom_all->empty())
   {
-    cout << "if (boom_all.empty())" << endl;
+    // cout << "if (boom_all.empty())" << endl;
     return;
   }
   else
   {
-    for (auto &v : boom_all)
+    for (auto &v : (*boom_all))
     {
       v.t--;
-      cout << v.t << endl;
-      cout << v.ox << endl;
       if (v.t <= 0 && v.ox == true)
       {
         // 풍선 시간 0 이하이고
         // 현재 살아있는 풍선이면 상태 사망으로 변경
         v.ox = false;
-        boom_boom(v);
+        boom_boom(&v);
         // 풍선 터지는거 구현
         // 풍선 터진거 지우면..
         // 시간 복잡도 더 안좋아 질 듯
@@ -331,22 +419,23 @@ bool Sv::boom_over(const int &y, const int &x)
   return false;
 }
 
-void Sv::boom_boom(struct st_boom &boom)
+void Sv::boom_boom(struct st_boom *boom)
 {
   cout << "Sv::boom_boom()" << endl;
   this->visitor.assign(13, vector<int>(15, -1));
-  queue<struct st_boom> q;
+  queue<struct st_boom *> q;
   q.push(boom);
-  visitor[q.front().yx.first][q.front().yx.second] = 1;
-  this->shm_p->arr[q.front().yx.first][q.front().yx.second] = 'W';
+
+  visitor[q.front()->yx.first][q.front()->yx.second] = 1;
+  this->shm_p->arr[q.front()->yx.first][q.front()->yx.second] = 'W';
 
   while (!q.empty())
   {
     unordered_map<int, bool> un_mp = {
         {8, false}, {6, false}, {2, false}, {4, false}};
-    int cy = q.front().yx.first;
-    int cx = q.front().yx.second;
-    int c_pw = q.front().pw;
+    int cy = q.front()->yx.first;
+    int cx = q.front()->yx.second;
+    int c_pw = q.front()->pw;
     q.pop();
 
     for (int i = 0; i < c_pw; i++)
@@ -401,9 +490,17 @@ void Sv::boom_boom(struct st_boom &boom)
         yx.first = ny;
         yx.second = nx;
 
-        struct st_boom &boom_p = boom_join(yx);
-        boom_p.ox = false;
-        q.push(boom_p);
+        vector<struct st_boom> *boom_all = this->ch.get_boom();
+        for (auto &v : (*boom_all))
+        {
+          if (v.yx == yx && v.ox == true)
+          {
+            v.ox = false;
+            q.push(&v);
+
+            break;
+          }
+        }
 
         visitor[ny][nx] = 1;
         this->shm_p->arr[ny][nx] = 'W';
@@ -432,54 +529,18 @@ void Sv::boom_boom(struct st_boom &boom)
       }
     }
   }
+  /*
+  cout << "bb end    ````\n";
+  vector<struct st_boom> *boom111 = this->ch.get_boom();
+  cout << "================" << endl;
+  for (auto v : (*boom111))
+  {
+    cout << "addr: " << &v << " | yx: (" << v.yx.first << "," << v.yx.second
+         << ") | ox: " << v.ox << endl;
+  }
+  cout << "================" << endl;
+  */
 }
-
-struct st_boom &Sv::boom_join(pair<int, int> &yx)
-{
-  vector<struct st_boom> &boom_all = this->ch.get_boom();
-  auto it = find_if(boom_all.begin(), boom_all.end(),
-                    [&](struct st_boom bbb)
-                    {
-                      if (bbb.yx == yx)
-                      {
-                        return true;
-                      }
-                      return false;
-                    });
-  return *it;
-}
-
-/*
-빈 공간 : 그냥 비워둠
-집(못부심) : ^
-레고블럭 : #
-밀리는 상자 : %
-나무(못부심) : &
-수풀 : @
-*/
-
-/*
-t 0 된 얘 있으면
-근대 폭탄 터지면서 그 물줄기가 좀 보여야 대는거 아님?
-물줄기 생성했다가 다시 삭제 시켜야대는대
-...
-다음 알람 오기 전까지 물줄기 맵에 유지시키고
-다음 알람 오면 그 떄 전에 물줄기 삭제 시키고
-이런식으로?
-
-폭탄 터지고 다른 물풍선에 닿으면 그 물풍선도 터져야댐
-이거 어떻게?
--> 터지면 해당 좌표 기준 4방향 pw 검사 해서 닿는 물풍선 있으면 터트리기
-
-물풍선 대기시간 5초
-물줄기 보이는 시간 1초
-
-상대 물풍선 터진 것도 내 물풍선이랑 상호작용 해야댐
-
-void Sv::sig_al_func(int sig, siginfo_t *info, void *vp)
-{
-}
-*/
 
 void Sv::set_cmd_1_Sv(const int &cmd, const int &flag)
 {
@@ -503,6 +564,17 @@ void Sv::set_boom_2_Sv(const int &cmd)
 {
   this->ch.set_boom_2(cmd);
   return;
+}
+
+void Sv::set_sem_p(sem_t *sem_h)
+{
+  this->sem_h = sem_h;
+  return;
+}
+
+sem_t *Sv::get_sem_p()
+{
+  return this->sem_h;
 }
 
 struct shm_arr *Sv::get_shm_p()

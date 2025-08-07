@@ -70,8 +70,8 @@ private:
   int y_2;
   int x_2;
 
-  int pw_1 = 4;
-  int pw_2 = 4;
+  int pw_1 = 8;
+  int pw_2 = 8;
 
   bool flag_ch_1 = true;
   bool flag_ch_2 = true;
@@ -100,7 +100,7 @@ public:
   void set_boom_1(const int &cmd);
   void set_boom_2(const int &cmd);
 
-  vector<struct st_boom> &get_boom();
+  vector<struct st_boom> *get_boom();
 
   const int &get_pw_1();
   const int &get_pw_2();

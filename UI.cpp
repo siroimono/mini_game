@@ -15,6 +15,8 @@ UI::~UI()
 
 void UI::run()
 {
+  this->set_sem_p();
+
   printf("=============== mini game manual ===============\n");
   printf("                1p                              2p\n"
          "move         w s a d                          ↑ ↓ ← →\n"
@@ -55,7 +57,7 @@ void UI::control()
   {
     int flag = 0;
     int ch = getch();
-    printw("%d", ch);
+
     if (ch == 119 || ch == 97 || ch == 115 || ch == 100)
     {
       flag = 1;
@@ -77,7 +79,9 @@ void UI::control()
       this->sv.set_boom_2_Sv(ch);
     }
 
+    sem_wait(this->sem_h);
     this->sv.update_map(flag, ch);
+    sem_post(this->sem_h);
   }
   sg.sig_unlock();
 
@@ -105,5 +109,11 @@ void UI::control()
 void UI::set_character()
 {
 
+  return;
+}
+
+void UI::set_sem_p()
+{
+  this->sem_h = this->sv.get_sem_p();
   return;
 }

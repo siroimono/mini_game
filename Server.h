@@ -12,6 +12,8 @@
 #include <vector>
 //====================C++===================
 
+#include <chrono>
+#include <cstdlib>
 #include <ctype.h>
 #include <fcntl.h> // open()
 #include <pthread.h>
@@ -24,6 +26,7 @@
 #include <sys/time.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h> // write(), close()
 #include <unordered_map>
 //=====================C=====================
@@ -65,6 +68,7 @@ public:
   void update_boom_map();
   void boom_boom(struct st_boom *boom);
   bool boom_over(const int &y, const int &x);
+  void make_item(const int &y, const int &x);
 
   void update_map(const int &flag, const int &cmd);
   void update_mv_box(const int &flag, const int &cmd, const pair<int, int> &yx);
@@ -79,8 +83,14 @@ public:
 
   sem_t *get_sem_p();
 
-  const bool &get_flag_ch_1_Sv();
-  const bool &get_flag_ch_2_Sv();
+  const bool get_flag_ch_1_Sv();
+  const bool get_flag_ch_2_Sv();
+
+  const int &get_boom_num_1_Sv();
+  const int &get_boom_num_2_Sv();
+
+  const bool get_lock_1();
+  const bool get_lock_2();
 
   struct shm_arr *get_shm_p();
 };

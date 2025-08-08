@@ -117,7 +117,8 @@ void Sv::update_map(const int &flag, const int &cmd)
     char tmp_c =
         this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second];
 
-    if (tmp_c != 'X')
+    if (tmp_c == '1' || (tmp_c == '3' && this->ch.get_item_car_1() == false) ||
+        (tmp_c == '@' && this->ch.get_item_car_1() == false))
     {
       if (yx_1 != this->prev_yx_1)
       {
@@ -131,21 +132,53 @@ void Sv::update_map(const int &flag, const int &cmd)
           *p_c = '1';
           this->update_mv_box(flag, cmd, yx_1);
         }
+        else if (*p_c == '=')
+        {
+          *p_c = '5';
+        }
         else
         {
           *p_c = '1';
         }
-
-        /*
-        char tmp_c =
-            this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second];
-            */
 
         if (tmp_c == '3')
         {
           this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = '*';
         }
         else if (tmp_c == '1')
+        {
+          this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = ' ';
+        }
+
+        this->prev_yx_1 = yx_1;
+      }
+    }
+    else if (tmp_c == '5' ||
+             (tmp_c == '3' && this->ch.get_item_car_1() == true) ||
+             (tmp_c == '@' && this->ch.get_item_car_1() == true))
+    {
+      if (yx_1 != this->prev_yx_1)
+      {
+        char *p_c = &this->shm_p->arr[yx_1.first][yx_1.second];
+        if (*p_c == '@')
+        {
+          *p_c = '@';
+        }
+        else if (*p_c == '%')
+        {
+          *p_c = '5';
+          this->update_mv_box(flag, cmd, yx_1);
+        }
+        else
+        {
+          *p_c = '5';
+        }
+
+        if (tmp_c == '3')
+        {
+          this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = '*';
+        }
+        else if (tmp_c == '5')
         {
           this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] = ' ';
         }
@@ -192,7 +225,8 @@ void Sv::update_map(const int &flag, const int &cmd)
     char tmp_c =
         this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second];
 
-    if (tmp_c != 'X')
+    if (tmp_c == '2' || (tmp_c == '4' && this->ch.get_item_car_2() == false) ||
+        (tmp_c == '@' && this->ch.get_item_car_2() == false))
     {
       if (yx_2 != this->prev_yx_2)
       {
@@ -205,6 +239,10 @@ void Sv::update_map(const int &flag, const int &cmd)
         {
           *p_c = '2';
           this->update_mv_box(flag, cmd, yx_2);
+        }
+        else if (*p_c == '=')
+        {
+          *p_c = '6';
         }
         else
         {
@@ -219,60 +257,100 @@ void Sv::update_map(const int &flag, const int &cmd)
         {
           this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = ' ';
         }
-
         this->prev_yx_2 = yx_2;
       }
-      else if (tmp_c == 'X')
+    }
+    else if (tmp_c == '6' ||
+             (tmp_c == '4' && this->ch.get_item_car_2() == true) ||
+             (tmp_c == '@' && this->ch.get_item_car_2() == true))
+    {
+      if (yx_2 != this->prev_yx_2)
       {
-        if (yx_2 != this->prev_yx_2)
+        char *p_c = &this->shm_p->arr[yx_2.first][yx_2.second];
+        if (*p_c == '@')
         {
-          char *p_c = &this->shm_p->arr[yx_2.first][yx_2.second];
-          if (*p_c == '@')
-          {
-            *p_c = '@';
-          }
-          else if (*p_c == '%')
-          {
-            *p_c = 'X';
-            this->update_mv_box(flag, cmd, yx_2);
-          }
-          else
-          {
-            *p_c = 'X';
-          }
-
-          if (tmp_c == 'X')
-          {
-            this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] =
-                ' ';
-          }
-          this->prev_yx_2 = yx_2;
+          *p_c = '@';
         }
+        else if (*p_c == '%')
+        {
+          *p_c = '6';
+          this->update_mv_box(flag, cmd, yx_2);
+        }
+        else
+        {
+          *p_c = '6';
+        }
+
+        if (tmp_c == '4')
+        {
+          this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = '*';
+        }
+        else if (tmp_c == '6')
+        {
+          this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = ' ';
+        }
+        this->prev_yx_2 = yx_2;
+      }
+    }
+    else if (tmp_c == 'X')
+    {
+      if (yx_2 != this->prev_yx_2)
+      {
+        char *p_c = &this->shm_p->arr[yx_2.first][yx_2.second];
+        if (*p_c == '@')
+        {
+          *p_c = '@';
+        }
+        else if (*p_c == '%')
+        {
+          *p_c = 'X';
+          this->update_mv_box(flag, cmd, yx_2);
+        }
+        else
+        {
+          *p_c = 'X';
+        }
+
+        if (tmp_c == 'X')
+        {
+          this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] = ' ';
+        }
+        this->prev_yx_2 = yx_2;
       }
     }
   }
   else if (flag == 3)
   {
-    pair<int, int> yx_1 = this->ch.get_yx_1();
-    if (this->shm_p->arr[yx_1.first][yx_1.second] == '@')
+    const int &b_num = this->get_boom_num_1_Sv();
+    if (b_num > 0)
     {
-      this->shm_p->arr[yx_1.first][yx_1.second] = '@';
-    }
-    else
-    {
-      this->shm_p->arr[yx_1.first][yx_1.second] = '3';
+      pair<int, int> yx_1 = this->ch.get_yx_1();
+      if (this->shm_p->arr[yx_1.first][yx_1.second] == '@')
+      {
+        this->shm_p->arr[yx_1.first][yx_1.second] = '@';
+      }
+      else
+      {
+        this->shm_p->arr[yx_1.first][yx_1.second] = '3';
+      }
+      this->ch.down_boom_num_1();
     }
   }
   else if (flag == 4)
   {
-    pair<int, int> yx_2 = this->ch.get_yx_2();
-    if (this->shm_p->arr[yx_2.first][yx_2.second] == '@')
+    const int &b_num = this->get_boom_num_2_Sv();
+    if (b_num > 0)
     {
-      this->shm_p->arr[yx_2.first][yx_2.second] = '@';
-    }
-    else
-    {
-      this->shm_p->arr[yx_2.first][yx_2.second] = '4';
+      pair<int, int> yx_2 = this->ch.get_yx_2();
+      if (this->shm_p->arr[yx_2.first][yx_2.second] == '@')
+      {
+        this->shm_p->arr[yx_2.first][yx_2.second] = '@';
+      }
+      else
+      {
+        this->shm_p->arr[yx_2.first][yx_2.second] = '4';
+      }
+      this->ch.down_boom_num_2();
     }
   }
 
@@ -297,19 +375,34 @@ void Sv::boom_check_map()
   return;
 }
 
-// 풍선 같이 터지는거 -> 큐에 해당 풍선 추가해서 같이 작업은댐
-// 그런대 같이 터진다음에 연쇄로 터지는 풍선 한번 더 터짐 ...
-// -> 해결함 (조건 누락)
+/*
+이왕 한거 그래도 완성도를 좀 높게 마무리 합시당..
 
-// 맵 먹히는 버그 <- 코드 실수 // 수정함
+-> 풍선 캐릭터터 풍선 갯수랑 맞춰서 제한 만듬
 
-// X일 때 이동은 대는대 1초 단위로 업데이트댐 .. 끊김
+1. 아이템 구현
+- 탈 것 / 물풍선 갯수 / 물풍선 범위 / 바늘
+= + P 듯
+캐릭터 풍선 갯수 연동 완료
+물풍선 갯수 / 범위 구현댐
+탈 것 구현 완료
+/ 바늘 구현 필요
 
-// 우선 붐업뎃이랑 그냥 업뎃이랑 이 2개 쓰레드 동기화 부터 시켜야댐
-// -> 동기화 시킴
+2. 일정 시간초 지나면 유령 등장
+- 유령은 지물 무시하고 이동
+- 1p와 2p중 아이템 점수 더 낮은 사람을 쫒아감
+- 유령 객체 만들고 캐릭터 참조 하도록
+- 유령 생성 시 아이템 점수 비교해서 누구 쫒을 건지 정함
+- 쫒을 캐릭 좌표 포인터로 얻음
+- 맵 업뎃 시 마다 해당 좌표로 가는 최단거리 구해서 이동함
 
-// 수풀에 풍선 설치하면 수풀 사라짐
-// -> 코드 추가
+- 이 것 추가 쓰레드로 동작 시키기
+- 붐 업뎃에서 메시지 보내서 해당 쓰레드 꺠움으로써 동작
+
+3. 캐릭터 중 사망 캐릭터 있다면
+- 스트림 프로세스에 시그널 보내서 게임오버 메시지 출력 후 종료
+- 다른 루프들도 다 종료
+*/
 
 void *Sv::th_func(void *vp)
 {
@@ -328,8 +421,11 @@ void *Sv::th_func(void *vp)
   struct timeval st_timeval = {};
   st_timeval.tv_sec = 1;
 
+  struct timeval st_timeval_2 = {};
+  st_timeval_2.tv_sec = 1;
+
   st_itimerval.it_interval = st_timeval;
-  st_itimerval.it_value = st_timeval;
+  st_itimerval.it_value = st_timeval_2;
 
   int ret_setitimer = setitimer(ITIMER_REAL, &st_itimerval, NULL);
   check_err::check("Sv::th_func() -> setitimer()", ret_setitimer, -1);
@@ -344,7 +440,7 @@ void *Sv::th_func(void *vp)
       ret_sigwait = -1;
     }
 
-    // check_err::check("Sv::th_func() -> sigwait()", ret_sigwait, -1);'
+    // check_err::check("Sv::th_func() -> sigwait()", ret_sigwait, -1);
     sem_wait(this_p->sem_h);
     // check_err::check("Sv::th_func() -> sem_wait()", ret_sem_wait, -1);
 
@@ -372,6 +468,9 @@ void Sv::update_boom_map()
     }
   }
 
+  this->ch.set_lock_1(false);
+  this->ch.set_lock_2(false);
+
   vector<struct st_boom> *boom_all = this->ch.get_boom();
   if (boom_all->empty())
   {
@@ -388,6 +487,14 @@ void Sv::update_boom_map()
         // 풍선 시간 0 이하이고
         // 현재 살아있는 풍선이면 상태 사망으로 변경
         v.ox = false;
+        if (v.how == 1)
+        {
+          this->ch.up_boom_num_1();
+        }
+        else if (v.how == 2)
+        {
+          this->ch.up_boom_num_2();
+        }
         boom_boom(&v);
         // 풍선 터지는거 구현
         // 풍선 터진거 지우면..
@@ -399,12 +506,34 @@ void Sv::update_boom_map()
     {
       pair<int, int> yx = this->ch.get_yx_1();
       this->shm_p->arr[yx.first][yx.second] = 'X';
+      this->ch.set_lock_1(true);
     }
 
     if (this->ch.get_flag_ch_2() == false)
     {
       pair<int, int> yx = this->ch.get_yx_2();
       this->shm_p->arr[yx.first][yx.second] = 'X';
+      this->ch.set_lock_2(true);
+    }
+
+    if (this->ch.get_flag_ch_1() == true &&
+        this->ch.get_item_car_1() == false &&
+        this->ch.get_car_destory_1() == true)
+    {
+      pair<int, int> yx = this->ch.get_yx_1();
+      this->shm_p->arr[yx.first][yx.second] = '1';
+      this->ch.set_car_destory_1(false);
+      this->ch.set_lock_1(true);
+    }
+
+    if (this->ch.get_flag_ch_2() == true &&
+        this->ch.get_item_car_2() == false &&
+        this->ch.get_car_destory_2() == true)
+    {
+      pair<int, int> yx = this->ch.get_yx_2();
+      this->shm_p->arr[yx.first][yx.second] = '2';
+      this->ch.set_car_destory_2(false);
+      this->ch.set_lock_2(true);
     }
   }
   return;
@@ -436,6 +565,10 @@ void Sv::boom_boom(struct st_boom *boom)
     int cy = q.front()->yx.first;
     int cx = q.front()->yx.second;
     int c_pw = q.front()->pw;
+    if (c_pw > 20)
+    {
+      c_pw = 20;
+    }
     q.pop();
 
     for (int i = 0; i < c_pw; i++)
@@ -461,7 +594,8 @@ void Sv::boom_boom(struct st_boom *boom)
       }
 
       if (this->boom_over(ny, nx) || this->shm_p->arr[ny][nx] == '^' ||
-          this->shm_p->arr[ny][nx] == '&')
+          this->shm_p->arr[ny][nx] == '&' || this->shm_p->arr[ny][nx] == '#' ||
+          this->shm_p->arr[ny][nx] == '%')
       {
         if (dy[i] < 0 && dx[i] == 0)
         {
@@ -479,6 +613,11 @@ void Sv::boom_boom(struct st_boom *boom)
         {
           un_mp[4] = true;
         }
+
+        if (this->shm_p->arr[ny][nx] == '#' || this->shm_p->arr[ny][nx] == '%')
+        {
+          this->make_item(ny, nx);
+        }
       }
       else if (this->shm_p->arr[ny][nx] == 'W')
       {
@@ -495,6 +634,14 @@ void Sv::boom_boom(struct st_boom *boom)
         {
           if (v.yx == yx && v.ox == true)
           {
+            if (v.how == 1)
+            {
+              this->ch.up_boom_num_1();
+            }
+            if (v.how == 2)
+            {
+              this->ch.up_boom_num_2();
+            }
             v.ox = false;
             q.push(&v);
 
@@ -506,9 +653,11 @@ void Sv::boom_boom(struct st_boom *boom)
         this->shm_p->arr[ny][nx] = 'W';
       }
       else if (this->shm_p->arr[ny][nx] == ' ' ||
-               this->shm_p->arr[ny][nx] == '#' ||
-               this->shm_p->arr[ny][nx] == '%' ||
-               this->shm_p->arr[ny][nx] == '@')
+               this->shm_p->arr[ny][nx] == '@' ||
+               this->shm_p->arr[ny][nx] == '+' ||
+               this->shm_p->arr[ny][nx] == 'P' ||
+               this->shm_p->arr[ny][nx] == '!' ||
+               this->shm_p->arr[ny][nx] == '=')
       {
         visitor[ny][nx] = 1;
         this->shm_p->arr[ny][nx] = 'W';
@@ -517,15 +666,27 @@ void Sv::boom_boom(struct st_boom *boom)
                this->shm_p->arr[ny][nx] == '3')
       {
         this->ch.set_flag_ch_1(false);
+
         visitor[ny][nx] = 1;
         this->shm_p->arr[ny][nx] = 'W';
+      }
+      else if (this->shm_p->arr[ny][nx] == '5')
+      {
+        this->ch.get_item_car_1() = false;
+        this->ch.set_car_destory_1(true);
       }
       else if (this->shm_p->arr[ny][nx] == '2' ||
                this->shm_p->arr[ny][nx] == '4')
       {
         this->ch.set_flag_ch_2(false);
         visitor[ny][nx] = 1;
+
         this->shm_p->arr[ny][nx] = 'W';
+      }
+      else if (this->shm_p->arr[ny][nx] == '6')
+      {
+        this->ch.get_item_car_2() = false;
+        this->ch.set_car_destory_2(true);
       }
     }
   }
@@ -540,6 +701,35 @@ void Sv::boom_boom(struct st_boom *boom)
   }
   cout << "================" << endl;
   */
+}
+
+void Sv::make_item(const int &y, const int &x)
+{
+  unsigned seed = std::chrono::steady_clock::now().time_since_epoch().count();
+  srand(seed);
+  int tmpi = rand() % 10;
+
+  if (tmpi == 0 || tmpi == 1 || tmpi == 2)
+  {
+    this->shm_p->arr[y][x] = '+';
+  }
+  else if (tmpi == 3 || tmpi == 4 || tmpi == 5)
+  {
+    this->shm_p->arr[y][x] = 'P';
+  }
+  else if (tmpi == 6)
+  {
+    this->shm_p->arr[y][x] = '!';
+  }
+  else if (tmpi == 7)
+  {
+    this->shm_p->arr[y][x] = '=';
+  }
+  else
+  {
+    this->shm_p->arr[y][x] = ' ';
+  }
+  return;
 }
 
 void Sv::set_cmd_1_Sv(const int &cmd, const int &flag)
@@ -572,6 +762,16 @@ void Sv::set_sem_p(sem_t *sem_h)
   return;
 }
 
+const int &Sv::get_boom_num_1_Sv()
+{
+  return this->ch.get_boom_num_1();
+}
+
+const int &Sv::get_boom_num_2_Sv()
+{
+  return this->ch.get_boom_num_2();
+}
+
 sem_t *Sv::get_sem_p()
 {
   return this->sem_h;
@@ -582,14 +782,24 @@ struct shm_arr *Sv::get_shm_p()
   return this->shm_p;
 }
 
-const bool &Sv::get_flag_ch_1_Sv()
+const bool Sv::get_flag_ch_1_Sv()
 {
   return this->ch.get_flag_ch_1();
 }
 
-const bool &Sv::get_flag_ch_2_Sv()
+const bool Sv::get_flag_ch_2_Sv()
 {
   return this->ch.get_flag_ch_2();
+}
+
+const bool Sv::get_lock_1()
+{
+  return this->ch.get_lock_1();
+}
+
+const bool Sv::get_lock_2()
+{
+  return this->ch.get_lock_2();
 }
 
 void Sv::set_map()

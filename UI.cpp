@@ -15,6 +15,10 @@ UI::~UI()
 
 void UI::run()
 {
+  Sig_Guard sg;
+
+  sg.sig_lock();
+
   this->set_sem_p();
 
   printf("=============== mini game manual ===============\n");
@@ -38,15 +42,12 @@ void UI::run()
   {
     printf("unavailable value\n");
   }
+  sg.sig_unlock();
   return;
 }
 
 void UI::control()
 {
-
-  Sig_Guard sg;
-
-  sg.sig_lock();
   initscr();
   cbreak();
   noecho();
@@ -57,33 +58,44 @@ void UI::control()
   {
     int flag = 0;
     int ch = getch();
+    sem_wait(this->sem_h);
 
     if (ch == 119 || ch == 97 || ch == 115 || ch == 100)
     {
-      flag = 1;
-      this->sv.set_cmd_1_Sv(ch, flag);
+      if (this->sv.get_lock_1() != true)
+      {
+        flag = 1;
+        this->sv.set_cmd_1_Sv(ch, flag);
+      }
     }
     else if (ch == 259 || ch == 260 || ch == 258 || ch == 261)
     {
-      flag = 2;
-      this->sv.set_cmd_2_Sv(ch, flag);
+      if (this->sv.get_lock_2() != true)
+      {
+        flag = 2;
+        this->sv.set_cmd_2_Sv(ch, flag);
+      }
     }
     else if (ch == 103 && this->sv.get_flag_ch_1_Sv() == true)
     {
-      flag = 3;
-      this->sv.set_boom_1_Sv(ch);
+      if (this->sv.get_lock_1() != true)
+      {
+        flag = 3;
+        this->sv.set_boom_1_Sv(ch);
+      }
     }
     else if (ch == 39 && this->sv.get_flag_ch_2_Sv() == true)
     {
-      flag = 4;
-      this->sv.set_boom_2_Sv(ch);
+      if (this->sv.get_lock_2() != true)
+      {
+        flag = 4;
+        this->sv.set_boom_2_Sv(ch);
+      }
     }
 
-    sem_wait(this->sem_h);
     this->sv.update_map(flag, ch);
     sem_post(this->sem_h);
   }
-  sg.sig_unlock();
 
   /*
   w = 119

@@ -21,6 +21,31 @@ Ch::~Ch()
 {
 }
 
+boom_count::boom_count()
+{
+}
+
+boom_count::~boom_count()
+{
+  if (this->num == 1)
+  {
+    this->cp->up_boom_num_1();
+  }
+  else if (this->num == 2)
+  {
+    this->cp->up_boom_num_2();
+  }
+}
+
+void boom_count::set_ptr(Ch *cp)
+{
+  this->cp = cp;
+}
+
+void boom_count::set_12(int num)
+{
+  this->num = num;
+}
 /*
   vector<pair<string, bool>> command = {
       {"up", false}, {"left", false}, {"down", false}, {"right", false}};
@@ -61,6 +86,12 @@ bool Ch::check_map(const int &y, const int &x, const int &cmd, const int &flag)
   char mv_box = '%';
   char emp = ' ';
   char forest = '@';
+
+  char item_pw = 'P';
+  char item_num = '+';
+  char item_life = '!';
+  char item_car = '=';
+
   if (this->shm_p->arr[y][x] == mv_box && flag == 1)
   {
     if (cmd == 119)
@@ -128,8 +159,52 @@ bool Ch::check_map(const int &y, const int &x, const int &cmd, const int &flag)
   {
     return false;
   }
+  else if (this->shm_p->arr[y][x] == item_num && flag == 1)
+  {
+    this->boom_num_1++;
+    return false;
+  }
+  else if (this->shm_p->arr[y][x] == item_num && flag == 2)
+  {
+    this->boom_num_2++;
+    return false;
+  }
+  else if (this->shm_p->arr[y][x] == item_pw && flag == 1)
+  {
+    this->pw_1 += 4;
+    return false;
+  }
+  else if (this->shm_p->arr[y][x] == item_pw && flag == 2)
+  {
+    this->pw_2 += 4;
+    return false;
+  }
+  else if (this->shm_p->arr[y][x] == item_life && flag == 1)
+  {
+    this->item_life_1 = true;
+    return false;
+  }
+  else if (this->shm_p->arr[y][x] == item_life && flag == 2)
+  {
+    this->item_life_2 = true;
+    return false;
+  }
+  else if (this->shm_p->arr[y][x] == item_car && flag == 1)
+  {
+    this->item_car_1 = true;
+    return false;
+  }
+  else if (this->shm_p->arr[y][x] == item_car && flag == 2)
+  {
+    this->item_car_2 = true;
+    return false;
+  }
 
   return true;
+}
+
+void Ch::item_use(const char &item_c)
+{
 }
 
 void Ch::set_cmd_1(const int &cmd, const int &flag)
@@ -280,27 +355,83 @@ bool Ch::over_2(const int &cmd, const int &flag)
 
 void Ch::set_boom_1(const int &cmd)
 {
-  cout << "yes boom" << endl;
+  if (this->boom_num_1 <= 0)
+  {
+    return;
+  }
+
   struct st_boom st_boom1;
   st_boom1.pw = this->pw_1;
   st_boom1.yx.first = this->y_1;
   st_boom1.yx.second = this->x_1;
   st_boom1.ox = true;
+  st_boom1.how = 1;
 
+  cout << this->boom_num_1 << endl;
   this->boom_all.push_back(st_boom1);
   return;
 }
 
 void Ch::set_boom_2(const int &cmd)
 {
+  if (this->boom_num_2 <= 0)
+  {
+    return;
+  }
+
   struct st_boom st_boom2;
   st_boom2.pw = this->pw_2;
   st_boom2.yx.first = this->y_2;
   st_boom2.yx.second = this->x_2;
   st_boom2.ox = true;
+  st_boom2.how = 2;
 
   this->boom_all.push_back(st_boom2);
   return;
+}
+
+void Ch::set_car_destory_1(const bool set)
+{
+  this->item_car_destroy_1 = set;
+  return;
+}
+
+void Ch::set_car_destory_2(const bool set)
+{
+  this->item_car_destroy_2 = set;
+  return;
+}
+
+void Ch::set_lock_1(const bool set)
+{
+  this->lock_1 = set;
+  return;
+}
+
+void Ch::set_lock_2(const bool set)
+{
+  this->lock_2 = set;
+  return;
+}
+
+void Ch::up_boom_num_1()
+{
+  this->boom_num_1++;
+}
+
+void Ch::down_boom_num_1()
+{
+  this->boom_num_1--;
+}
+
+void Ch::up_boom_num_2()
+{
+  this->boom_num_2++;
+}
+
+void Ch::down_boom_num_2()
+{
+  this->boom_num_2--;
 }
 
 vector<struct st_boom> *Ch::get_boom()
@@ -324,14 +455,54 @@ const int &Ch::get_pw_2()
   return this->pw_2;
 }
 
-const bool &Ch::get_flag_ch_1()
+const bool Ch::get_flag_ch_1()
 {
   return this->flag_ch_1;
 }
 
-const bool &Ch::get_flag_ch_2()
+const bool Ch::get_flag_ch_2()
 {
   return this->flag_ch_2;
+}
+
+bool &Ch::get_item_life_1()
+{
+  return this->item_life_1;
+}
+
+bool &Ch::get_item_life_2()
+{
+  return this->item_life_2;
+}
+
+bool &Ch::get_item_car_1()
+{
+  return this->item_car_1;
+}
+
+bool &Ch::get_item_car_2()
+{
+  return this->item_car_2;
+}
+
+const bool Ch::get_car_destory_1()
+{
+  return this->item_car_destroy_1;
+}
+
+const bool Ch::get_car_destory_2()
+{
+  return this->item_car_destroy_2;
+}
+
+const bool Ch::get_lock_1()
+{
+  return this->lock_1;
+}
+
+const bool Ch::get_lock_2()
+{
+  return this->lock_2;
 }
 
 void Ch::set_shm_p(struct shm_arr *shm_p)
@@ -339,6 +510,15 @@ void Ch::set_shm_p(struct shm_arr *shm_p)
   this->shm_p = shm_p;
 }
 
+const int &Ch::get_boom_num_1()
+{
+  return this->boom_num_1;
+}
+
+const int &Ch::get_boom_num_2()
+{
+  return this->boom_num_2;
+}
 const pair<int, int> Ch::get_yx_1()
 {
   pair<int, int> yx_1;

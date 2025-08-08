@@ -24,6 +24,8 @@
 
 using namespace std;
 
+class Ch;
+
 class Item
 {
 private:
@@ -41,12 +43,27 @@ struct shm_arr
   char arr[13][15];
 };
 
+class boom_count
+{
+private:
+  Ch *cp = nullptr;
+  int num;
+
+public:
+  boom_count();
+  ~boom_count();
+
+  void set_ptr(Ch *cp);
+  void set_12(int num);
+};
+
 struct st_boom
 {
   int t = 5;
   pair<int, int> yx;
   int pw;
   bool ox;
+  int how;
 };
 
 class Ch
@@ -70,11 +87,26 @@ private:
   int y_2;
   int x_2;
 
-  int pw_1 = 8;
-  int pw_2 = 8;
+  int pw_1 = 4;
+  int pw_2 = 4;
+
+  int boom_num_1 = 1;
+  int boom_num_2 = 1;
+
+  bool item_life_1 = false;
+  bool item_life_2 = false;
+
+  bool item_car_1 = false;
+  bool item_car_2 = false;
+
+  bool item_car_destroy_1 = false;
+  bool item_car_destroy_2 = false;
 
   bool flag_ch_1 = true;
   bool flag_ch_2 = true;
+
+  bool lock_1 = false;
+  bool lock_2 = false;
 
 public:
   Ch();
@@ -93,6 +125,7 @@ public:
   void check_item();
 
   bool check_map(const int &y, const int &x, const int &cmd, const int &flag);
+  void item_use(const char &item_c);
 
   void set_cmd_1(const int &cmd, const int &flag);
   void set_cmd_2(const int &cmd, const int &flag);
@@ -100,12 +133,37 @@ public:
   void set_boom_1(const int &cmd);
   void set_boom_2(const int &cmd);
 
+  void set_car_destory_1(const bool set);
+  void set_car_destory_2(const bool set);
+
+  void set_lock_1(const bool set);
+  void set_lock_2(const bool set);
+
+  void up_boom_num_1();
+  void down_boom_num_1();
+  void up_boom_num_2();
+  void down_boom_num_2();
+
   vector<struct st_boom> *get_boom();
 
   const int &get_pw_1();
   const int &get_pw_2();
-  const bool &get_flag_ch_1();
-  const bool &get_flag_ch_2();
+  const bool get_flag_ch_1();
+  const bool get_flag_ch_2();
+
+  const int &get_boom_num_1();
+  const int &get_boom_num_2();
+
+  bool &get_item_life_1();
+  bool &get_item_life_2();
+  bool &get_item_car_1();
+  bool &get_item_car_2();
+
+  const bool get_car_destory_1();
+  const bool get_car_destory_2();
+
+  const bool get_lock_1();
+  const bool get_lock_2();
 
   void set_shm_p(struct shm_arr *shm_p);
 

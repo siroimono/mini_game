@@ -9,12 +9,9 @@ int main()
   {
     Ch ch;
     Sv sv(ch);
-    Sig_Guard sg;
-    sg.sig_lock();
     sv.open_s();
     UI ui(sv);
     ui.run();
-    sg.sig_unlock();
   }
   catch (Exception err)
   {

@@ -181,12 +181,12 @@ bool Ch::check_map(const int &y, const int &x, const int &cmd, const int &flag)
   }
   else if (this->shm_p->arr[y][x] == item_life && flag == 1)
   {
-    this->item_life_1 = true;
+    this->item_niddle_1 = true;
     return false;
   }
   else if (this->shm_p->arr[y][x] == item_life && flag == 2)
   {
-    this->item_life_2 = true;
+    this->item_niddle_2 = true;
     return false;
   }
   else if (this->shm_p->arr[y][x] == item_car && flag == 1)
@@ -405,13 +405,28 @@ void Ch::set_car_destory_2(const bool set)
 void Ch::set_lock_1(const bool set)
 {
   this->lock_1 = set;
+  cout << "1p lock == " << this->lock_1 << "use tid :: " << gettid() << endl;
   return;
+  // 똑같은 쓰레드가 변경함
+  // 해당 쓰레드는 1번 함수만 호출했는대 이 함수는 두번 호출댐
+  // 즉 알람 받는 쓰레드 함수의 어딘가에서 코드가 꼬임
+  // 아니 왜 ㅡㅡ;
 }
 
 void Ch::set_lock_2(const bool set)
 {
   this->lock_2 = set;
   return;
+}
+
+void Ch::set_item_niddle_1(const bool set)
+{
+  this->item_niddle_1 = set;
+}
+
+void Ch::set_item_niddle_2(const bool set)
+{
+  this->item_niddle_2 = set;
 }
 
 void Ch::up_boom_num_1()
@@ -465,14 +480,24 @@ const bool Ch::get_flag_ch_2()
   return this->flag_ch_2;
 }
 
-bool &Ch::get_item_life_1()
+bool &Ch::get_item_niddle_1()
 {
-  return this->item_life_1;
+  return this->item_niddle_1;
 }
 
-bool &Ch::get_item_life_2()
+bool &Ch::get_item_niddle_2()
 {
-  return this->item_life_2;
+  return this->item_niddle_2;
+}
+
+void Ch::set_die_1(const bool set)
+{
+  this->die_1 = set;
+}
+
+void Ch::set_die_2(const bool set)
+{
+  this->die_2 = set;
 }
 
 bool &Ch::get_item_car_1()
@@ -503,6 +528,17 @@ const bool Ch::get_lock_1()
 const bool Ch::get_lock_2()
 {
   return this->lock_2;
+}
+
+const bool Ch::get_die_1()
+{
+  return this->die_1;
+}
+
+const bool Ch::get_die_2()
+{
+
+  return this->die_2;
 }
 
 void Ch::set_shm_p(struct shm_arr *shm_p)

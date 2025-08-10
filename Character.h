@@ -93,8 +93,8 @@ private:
   int boom_num_1 = 1;
   int boom_num_2 = 1;
 
-  bool item_life_1 = false;
-  bool item_life_2 = false;
+  bool item_niddle_1 = false;
+  bool item_niddle_2 = false;
 
   bool item_car_1 = false;
   bool item_car_2 = false;
@@ -107,6 +107,9 @@ private:
 
   bool lock_1 = false;
   bool lock_2 = false;
+
+  bool die_1 = false;
+  bool die_2 = false;
 
 public:
   Ch();
@@ -139,6 +142,12 @@ public:
   void set_lock_1(const bool set);
   void set_lock_2(const bool set);
 
+  void set_item_niddle_1(const bool set);
+  void set_item_niddle_2(const bool set);
+
+  void set_die_1(const bool set);
+  void set_die_2(const bool set);
+
   void up_boom_num_1();
   void down_boom_num_1();
   void up_boom_num_2();
@@ -154,8 +163,9 @@ public:
   const int &get_boom_num_1();
   const int &get_boom_num_2();
 
-  bool &get_item_life_1();
-  bool &get_item_life_2();
+  bool &get_item_niddle_1();
+  bool &get_item_niddle_2();
+
   bool &get_item_car_1();
   bool &get_item_car_2();
 
@@ -164,6 +174,9 @@ public:
 
   const bool get_lock_1();
   const bool get_lock_2();
+
+  const bool get_die_1();
+  const bool get_die_2();
 
   void set_shm_p(struct shm_arr *shm_p);
 

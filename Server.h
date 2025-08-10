@@ -1,6 +1,7 @@
 #pragma once
 //==========================================
 #include "Character.h"
+#include "gost.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -39,9 +40,16 @@ private:
   vector<vector<char>> village;
   struct shm_arr *shm_p;
   Ch &ch;
+  Gost gost;
+
+  int gost_time;
+  bool gost_flag = false;
+  bool gost_set_flag = false;
 
   pair<int, int> prev_yx_1;
   pair<int, int> prev_yx_2;
+  pair<int, int> prev_gost;
+  pair<pair<int, int>, char> prev_gost_map;
 
   vector<vector<int>> visitor;
   vector<int> dy = {-1, 0, 1,  0, -2, 0, 2,  0, -3, 0,
@@ -73,11 +81,26 @@ public:
   void update_map(const int &flag, const int &cmd);
   void update_mv_box(const int &flag, const int &cmd, const pair<int, int> &yx);
 
+  void use_item_niddle(const int &flag);
+
+  void start_gost();
+  static void *th_func_gost(void *vp);
+  void gost_update();
+  void set_gost();
+  const bool get_gost_set_flag();
+  void set_gost_prev_yx(const pair<int, int> &yx);
+  void gost_cath_char();
+
+  void set_gost_set_flag(const bool set);
+
   void set_cmd_1_Sv(const int &cmd, const int &flag);
   void set_cmd_2_Sv(const int &cmd, const int &flag);
 
   void set_boom_1_Sv(const int &cmd);
   void set_boom_2_Sv(const int &cmd);
+
+  void set_item_niddle_1_SV(const bool set);
+  void set_item_niddle_2_Sv(const bool set);
 
   void set_sem_p(sem_t *sem_h);
 
@@ -91,6 +114,9 @@ public:
 
   const bool get_lock_1();
   const bool get_lock_2();
+
+  bool &get_item_niddle_1_Sv();
+  bool &get_item_niddle_2_Sv();
 
   struct shm_arr *get_shm_p();
 };

@@ -24,7 +24,8 @@ void UI::run()
   printf("=============== mini game manual ===============\n");
   printf("                1p                              2p\n"
          "move         w s a d                          ↑ ↓ ← →\n"
-         "attack          [g]                             [']\n\n");
+         "attack          [g]                             [']\n"
+         "niddle          [q]                             [/]\n\n");
 
   printf("Start ? [Y]\n");
 
@@ -42,7 +43,6 @@ void UI::run()
   {
     printf("unavailable value\n");
   }
-  sg.sig_unlock();
   return;
 }
 
@@ -62,8 +62,10 @@ void UI::control()
 
     if (ch == 119 || ch == 97 || ch == 115 || ch == 100)
     {
+      printw("?_1\n");
       if (this->sv.get_lock_1() != true)
       {
+        printw("?_2\n");
         flag = 1;
         this->sv.set_cmd_1_Sv(ch, flag);
       }
@@ -90,6 +92,24 @@ void UI::control()
       {
         flag = 4;
         this->sv.set_boom_2_Sv(ch);
+      }
+    }
+    else if (ch == 113 && this->sv.get_flag_ch_1_Sv() == false &&
+             this->sv.get_item_niddle_1_Sv() == true)
+    {
+      if (this->sv.get_lock_1() != true)
+      {
+        flag = 5;
+        this->sv.use_item_niddle(5);
+      }
+    }
+    else if (ch == 47 && this->sv.get_flag_ch_2_Sv() == false &&
+             this->sv.get_item_niddle_2_Sv() == true)
+    {
+      if (this->sv.get_lock_2() != true)
+      {
+        flag = 6;
+        this->sv.use_item_niddle(6);
       }
     }
 

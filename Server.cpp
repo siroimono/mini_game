@@ -2,6 +2,7 @@
 #include "Support.h"
 #include <csignal>
 #include <fcntl.h>
+#include <semaphore.h>
 
 Sv::Sv(Ch &ch) : ch(ch)
 {
@@ -105,6 +106,112 @@ void Sv::update_mv_box(const int &flag, const int &cmd,
       this->shm_p->arr[y][x + 1] = '%';
     }
   }
+  return;
+}
+
+void Sv::use_item_niddle(const int &flag)
+{
+  if (flag == 5)
+  {
+    this->ch.set_item_niddle_1(false);
+    this->ch.set_flag_ch_1(true);
+    this->ch.set_die_1(false);
+
+    pair<int, int> yx_1 = this->ch.get_yx_1();
+    this->shm_p->arr[yx_1.first][yx_1.second] = '1';
+    return;
+  }
+  else if (flag == 6)
+  {
+    this->ch.set_item_niddle_2(false);
+    this->ch.set_flag_ch_2(true);
+    this->ch.set_die_2(false);
+
+    pair<int, int> yx_2 = this->ch.get_yx_2();
+    this->shm_p->arr[yx_2.first][yx_2.second] = '2';
+    return;
+  }
+  return;
+}
+
+void Sv::start_gost()
+{
+  pthread_t tid;
+  pthread_create(&tid, NULL, th_func_gost, (void *)this);
+}
+
+static void *th_func_gost(void *vp)
+{
+  Sv *this_p = (Sv *)vp;
+  if (this_p->get_gost_set_flag() == false)
+  {
+    this_p->set_gost();
+    time_t ttt = (time(NULL) % 10);
+    if (ttt == 0 || ttt == 1 || ttt == 8)
+    {
+      this_p->set_gost_prev_yx({0, 0});
+    }
+    else if (ttt == 2 || ttt == 3 || ttt == 9)
+    {
+      this_p->set_gost_prev_yx({12, 14});
+    }
+    else if (ttt == 4 || ttt == 5)
+    {
+      this_p->set_gost_prev_yx({0, 14});
+    }
+    else if (ttt == 6 || ttt == 7)
+    {
+      this_p->set_gost_prev_yx({12, 0});
+    }
+  }
+
+  sem_t *sem_h = this_p->get_sem_p();
+  sem_wait(sem_h);
+  this_p->gost_update();
+  sem_post(sem_h);
+}
+
+void Sv::gost_update()
+{
+  char *p_ch = &this->shm_p->arr[this->prev_gost.first][this->prev_gost.second];
+  this->prev_gost_map.first.first = this->prev_gost.first;
+  this->prev_gost_map.first.second = this->prev_gost.second;
+  this->prev_gost_map.second = *p_ch;
+
+  if (this->get_gost_set_flag() == false)
+  {
+    *p_ch = 'G';
+    this->set_gost_set_flag(true);
+  }
+  else
+  {
+    const pair<int, int> &next_yx = this->gost.get_next_yx(this->ch.get_yx_1());
+    if (next_yx == this->ch.get_yx_1())
+    {
+      gost_cath_char()
+    }
+  }
+}
+
+void Sv::set_gost()
+{
+  this->gost.gost();
+}
+
+const bool Sv::get_gost_set_flag()
+{
+  return this->gost_set_flag;
+}
+
+void Sv::set_gost_prev_yx(const pair<int, int> &yx)
+{
+  this->prev_gost = yx;
+  return;
+}
+
+void Sv::set_gost_set_flag(const bool set)
+{
+  this->gost_set_flag = set;
   return;
 }
 
@@ -386,7 +493,8 @@ void Sv::boom_check_map()
 캐릭터 풍선 갯수 연동 완료
 물풍선 갯수 / 범위 구현댐
 탈 것 구현 완료
-/ 바늘 구현 필요
+/ 바늘 구현 필요 -> 바늘 구현 완료
+사망 했을 때 수풀 들어갔다 나오면 이미지만 부활함 수정 필요
 
 2. 일정 시간초 지나면 유령 등장
 - 유령은 지물 무시하고 이동
@@ -413,6 +521,7 @@ void *Sv::th_func(void *vp)
   sigset_t st_sigset = {};
   sigemptyset(&st_sigset);
   sigaddset(&st_sigset, SIGALRM);
+  sigaddset(&st_sigset, SIGINT);
   int ret_p = pthread_sigmask(SIG_BLOCK, &st_sigset, NULL);
   check_err::check("Sv::th_func() -> pthread_sigmask()", ret_p, -1);
 
@@ -455,7 +564,7 @@ void *Sv::th_func(void *vp)
 
 void Sv::update_boom_map()
 {
-  // cout << "Sv::update_boom_map()" << endl;
+  cout << "Sv::update_boom_map() :: use tid = " << gettid() << endl;
 
   for (int i = 0; i < 13; i++)
   {
@@ -468,6 +577,12 @@ void Sv::update_boom_map()
     }
   }
 
+  if (this->gost_flag == false && this->gost_time >= 600)
+  {
+    this->start_gost();
+  }
+
+  this->gost_time++;
   this->ch.set_lock_1(false);
   this->ch.set_lock_2(false);
 
@@ -502,18 +617,20 @@ void Sv::update_boom_map()
         // 어자피 한 겜에 풍선 몇 천개 터르릴것 도 아니고 걍 검사하자
       }
     }
-    if (this->ch.get_flag_ch_1() == false)
+    if (this->ch.get_flag_ch_1() == false && this->ch.get_die_1() == false)
     {
       pair<int, int> yx = this->ch.get_yx_1();
       this->shm_p->arr[yx.first][yx.second] = 'X';
       this->ch.set_lock_1(true);
+      this->ch.set_die_1(true);
     }
 
-    if (this->ch.get_flag_ch_2() == false)
+    if (this->ch.get_flag_ch_2() == false && this->ch.get_die_2() == false)
     {
       pair<int, int> yx = this->ch.get_yx_2();
       this->shm_p->arr[yx.first][yx.second] = 'X';
       this->ch.set_lock_2(true);
+      this->ch.set_die_2(true);
     }
 
     if (this->ch.get_flag_ch_1() == true &&
@@ -756,6 +873,18 @@ void Sv::set_boom_2_Sv(const int &cmd)
   return;
 }
 
+void Sv::set_item_niddle_1_SV(const bool set)
+{
+  this->ch.set_item_niddle_1(set);
+  return;
+}
+
+void Sv::set_item_niddle_2_Sv(const bool set)
+{
+  this->ch.set_item_niddle_2(set);
+  return;
+}
+
 void Sv::set_sem_p(sem_t *sem_h)
 {
   this->sem_h = sem_h;
@@ -800,6 +929,16 @@ const bool Sv::get_lock_1()
 const bool Sv::get_lock_2()
 {
   return this->ch.get_lock_2();
+}
+
+bool &Sv::get_item_niddle_1_Sv()
+{
+  return this->ch.get_item_niddle_1();
+}
+
+bool &Sv::get_item_niddle_2_Sv()
+{
+  return this->ch.get_item_niddle_2();
 }
 
 void Sv::set_map()

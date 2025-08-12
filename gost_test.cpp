@@ -8,6 +8,7 @@ map<pair<int, int>, pair<int, int>> mp;
 vector<pair<int, int>> ret;
 
 pair<int, int> target;
+map<pair<pair<int, int>, pair<int, int>>, pair<int, int>> trace;
 
 vector<int> dy{-1, 0, 1, 0};
 vector<int> dx{0, 1, 0, -1};
@@ -21,7 +22,7 @@ bool over(int y, int x)
   return false;
 }
 
-void gost(int sy, int sx)
+void trace_yx(int sy, int sx)
 {
   queue<pair<int, int>> q;
   q.push({sy, sx});
@@ -47,6 +48,7 @@ void gost(int sy, int sx)
         visitor[ny][nx] = 1;
         q.push({ny, nx});
         mp[{ny, nx}] = {cy, cx};
+        // 타겟 위치를 입력하면 고스트 ~ 초기 고스트 위치 나옴
         if (target == pair<int, int>({ny, nx}))
         {
           return;
@@ -76,10 +78,11 @@ int main()
   {
     for (int j = 0; j < 15; j++)
     {
-      string buf_wait;
-      getline(cin, buf_wait);
       target.first = i;
       target.second = j;
+
+      string buf_1;
+      getline(cin, buf_1);
 
       for (int z = 0; z < 13; z++)
       {
@@ -89,10 +92,11 @@ int main()
           {
             visitor.assign(13, vector<int>(15, -1));
             ret.clear();
-            gost(z, v);
+            trace_yx(z, v);
             print(target);
-            if (ret.size() >= 2)
+            if (ret.size() > 1)
             {
+
               cout << "===================" << endl;
               cout << "Gost ";
               cout << "y : " << target.first << "   x : " << target.second
@@ -103,6 +107,26 @@ int main()
               cout << "Char ";
               cout << "y : " << z << "   x : " << v << endl;
               cout << "===================" << endl;
+
+              pair<int, int> tmp_pa = {z, v};
+              trace[{target, tmp_pa}] = {ret[1].first, ret[1].second};
+            }
+            else if (ret.size() == 1)
+            {
+              /*
+                            cout << "===================" << endl;
+                            cout << "Gost ";
+                            cout << "y : " << target.first << "   x : " <<
+                 target.second
+                                 << endl;
+
+                            cout << "y : " << z << "   x : " << v << endl;
+                            cout << "Char ";
+                            cout << "y : " << z << "   x : " << v << endl;
+                            cout << "===================" << endl;
+*/
+              pair<int, int> tmp_pa = {z, v};
+              trace[{target, tmp_pa}] = {tmp_pa};
             }
           }
           mp.clear();
@@ -110,9 +134,24 @@ int main()
       }
     }
   }
-  // 고스트 -> 캐릭터
-  // 맵 전체 경우의 수 최단거리 출력 완료
-  // 해당 좌표 등록해서 계산없이 바로 진행할 수 있도록
-  // game에 업뎃 필요.
+  /*
+  while (1)
+  {
+    string buf_1;
+    getline(cin, buf_1);
+    string buf_2;
+    getline(cin, buf_2);
+    int i_1 = stoi(buf_1);
+    int i_2 = stoi(buf_2);
+
+    pair<int, int> pa = trace[{{0, 0}, {i_1, i_2}}];
+    cout << pa.first << " :: " << pa.second << endl;
+  }
+    */
   return 0;
+}
+
+const pair<int, int> &get_next_yx(const pair<int, int> &ch_yx)
+{
+  return mp[ch_yx];
 }

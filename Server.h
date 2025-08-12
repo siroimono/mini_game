@@ -71,6 +71,7 @@ public:
   void open_s();
 
   void set_map();
+  void set_map_2();
 
   void stream_map();
 

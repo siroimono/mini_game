@@ -79,7 +79,7 @@ void Gost::gost()
             ret.clear();
             trace_yx(z, v);
             print(target);
-            if (ret.size() >= 300)
+            if (ret.size() > 1)
             {
               /*
               cout << "===================" << endl;
@@ -122,7 +122,10 @@ void Gost::gost()
     }
   }
 
-  time_t ttt = (time(NULL) % 10);
+  unsigned seed = std::chrono::steady_clock::now().time_since_epoch().count();
+  srand(seed);
+  int ttt = rand() % 10;
+
   if (ttt == 0 || ttt == 1 || ttt == 8)
   {
     this->attack_target = 1;
@@ -142,9 +145,10 @@ void Gost::gost()
   return;
 }
 
-const pair<int, int> &Gost::get_next_yx(const pair<int, int> &ch_yx)
+const pair<int, int> &Gost::get_next_yx(const pair<int, int> &gost_yx,
+                                        const pair<int, int> &ch_yx)
 {
-  return this->mp[ch_yx];
+  return this->trace[{gost_yx, ch_yx}];
 }
 
 const int Gost::get_attack_target()

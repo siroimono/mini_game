@@ -405,7 +405,6 @@ void Ch::set_car_destory_2(const bool set)
 void Ch::set_lock_1(const bool set)
 {
   this->lock_1 = set;
-  cout << "1p lock == " << this->lock_1 << "use tid :: " << gettid() << endl;
   return;
   // 똑같은 쓰레드가 변경함
   // 해당 쓰레드는 1번 함수만 호출했는대 이 함수는 두번 호출댐

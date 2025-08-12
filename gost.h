@@ -1,3 +1,4 @@
+#include <chrono>
 #include <iostream>
 #include <map>
 #include <queue>
@@ -30,5 +31,6 @@ public:
   void print(pair<int, int> pa);
   void trace_yx(int sy, int sx);
   const int get_attack_target();
-  const pair<int, int> &get_next_yx(const pair<int, int> &ch_yx);
+  const pair<int, int> &get_next_yx(const pair<int, int> &gost_yx,
+                                    const pair<int, int> &ch_yx);
 };

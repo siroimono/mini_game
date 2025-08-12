@@ -12,6 +12,7 @@ Sv::Sv(Ch &ch) : ch(ch)
   this->prev_yx_2 = this->ch.get_yx_2();
   int ret_ep = epoll_create1(0);
   check_err::check("Sv(Ch &ch) -> epoll_create1()", ret_ep, -1);
+  this->epoll_fd = ret_ep;
 }
 
 Sv::~Sv()
@@ -37,6 +38,7 @@ void Sv::open_s()
 
   this->village.assign(13, vector<char>(15));
   this->set_map();
+  // this->set_map_2();
 
   pid_t pid = fork();
   check_err::check("Sv::open_s() -> fork()", pid, (pid_t)-1);
@@ -52,7 +54,15 @@ void Sv::open_s()
 
   this->set_sem_p(sem_h);
 
-  // this->boom_check_map();
+  int sem_cnt = 0;
+  int ret_sem_getvalue = sem_getvalue(this->sem_h, &sem_cnt);
+  check_err::check("open_s() -> sem_getvalue()", ret_sem_getvalue, -1);
+  if (sem_cnt == 0)
+  {
+    cout << "sem :: 0... \n";
+    sem_post(this->sem_h);
+  }
+  this->boom_check_map();
 
   int stat;
   int ret_waitpid = waitpid(pid, &stat, 0);
@@ -146,7 +156,9 @@ void Sv::use_item_niddle(const int &flag)
 void Sv::start_gost()
 {
   pthread_t tid;
-  pthread_create(&tid, NULL, th_func_gost, (void *)this);
+  int ret_pth_cre = pthread_create(&tid, NULL, th_func_gost, (void *)this);
+  check_err::check("start_gost() -> pthread_create()", ret_pth_cre, -1);
+
   int ret_eventfd = eventfd(0, EFD_NONBLOCK);
   check_err::check("start_gost() -> eventfd()", ret_eventfd, -1);
   this->event_fd = ret_eventfd;
@@ -155,66 +167,101 @@ void Sv::start_gost()
   st_epoll_event.events = EPOLLIN;
   st_epoll_event.data.fd = this->event_fd;
 
+  cout << this->epoll_fd << " epoll fd" << endl;
   int ret_epoll_ctl =
       epoll_ctl(this->epoll_fd, EPOLL_CTL_ADD, this->event_fd, &st_epoll_event);
   check_err::check("start_gost() -> epoll_ctl()", ret_epoll_ctl, -1);
 
+  this->gost_flag = true;
   return;
 }
 
 void *Sv::th_func_gost(void *vp)
 {
-  Sv *this_p = (Sv *)vp;
-  if (this_p->get_gost_set_flag() == false)
+  try
   {
-    this_p->set_gost();
-    time_t ttt = (time(NULL) % 10);
-    if (ttt == 0 || ttt == 1 || ttt == 8)
+    Sv *this_p = (Sv *)vp;
+    if (this_p->get_gost_set_flag() == false)
     {
-      this_p->set_gost_prev_yx({0, 0});
+      this_p->set_gost();
+
+      unsigned seed =
+          std::chrono::steady_clock::now().time_since_epoch().count();
+      srand(seed);
+      int ttt = rand() % 10;
+
+      if (ttt == 0 || ttt == 1 || ttt == 8)
+      {
+        this_p->set_gost_prev_yx({0, 0});
+      }
+      else if (ttt == 2 || ttt == 3 || ttt == 9)
+      {
+        this_p->set_gost_prev_yx({12, 14});
+      }
+      else if (ttt == 4 || ttt == 5)
+      {
+        this_p->set_gost_prev_yx({0, 14});
+      }
+      else if (ttt == 6 || ttt == 7)
+      {
+        this_p->set_gost_prev_yx({12, 0});
+      }
     }
-    else if (ttt == 2 || ttt == 3 || ttt == 9)
+
+    sem_t *sem_h = this_p->get_sem_p();
+    struct epoll_event st_epoll_event = {};
+    uint64_t uint_read;
+
+    while (1)
     {
-      this_p->set_gost_prev_yx({12, 14});
-    }
-    else if (ttt == 4 || ttt == 5)
-    {
-      this_p->set_gost_prev_yx({0, 14});
-    }
-    else if (ttt == 6 || ttt == 7)
-    {
-      this_p->set_gost_prev_yx({12, 0});
+      /*
+      int ret_epoll_wait = epoll_wait(this_p->epoll_fd, &st_epoll_event, 1, -1);
+
+      check_err::check("Sv::th_func_gost() -> epoll_wait()", ret_epoll_wait,
+                       -1);
+      */
+      epoll_wait(this_p->epoll_fd, &st_epoll_event, 1, -1);
+
+      /*
+      int ret_read = read(this_p->event_fd, &uint_read, sizeof(uint_read));
+      check_err::check("Sv::th_func_gost() -> read()", ret_read, -1);
+      */
+      read(this_p->event_fd, &uint_read, sizeof(uint_read));
+
+      sem_wait(sem_h);
+      this_p->gost_update();
+      sem_post(sem_h);
     }
   }
-
-  sem_t *sem_h = this_p->get_sem_p();
-  struct epoll_event st_epoll_event = {};
-  char buf_tmp[1024];
-  memset(buf_tmp, 0, 1024);
-
-  while (1)
+  catch (Exception err)
   {
-    // epoll wait 으로 블럭킹 하고있기
-    // epoll로 시그널 대신하는것도 해보자..
-    sem_wait(sem_h);
-    int ret_epoll_wait = epoll_wait(this_p->epoll_fd, &st_epoll_event, 1, -1);
-    check_err::check("Sv::th_func_gost() -> epoll_wait()", ret_epoll_wait, -1);
-    this_p->gost_update();
-    int ret_read = read(this_p->event_fd, &buf_tmp, 1024);
-    check_err::check("Sv::th_func_gost() -> read()", ret_read, -1);
-    sem_post(sem_h);
+    printf("err type == %s\n"
+           "err name == %s\n"
+           "err no ==%d\n",
+           err.get_err_type().c_str(), err.get_err_name().c_str(),
+           err.get_err_no());
+    return NULL;
   }
 }
 
 void Sv::gost_update()
 {
+  cout << "gost up" << endl;
   char *p_ch = &this->shm_p->arr[this->prev_gost.first][this->prev_gost.second];
 
   int gost_attack_target = this->gost.get_attack_target();
+  cout << "attack " << gost_attack_target << endl;
 
   if (this->get_gost_set_flag() == false)
   {
-    this->prev_gost_map = *p_ch;
+    if (*p_ch == 'W')
+    {
+      this->prev_gost_map = ' ';
+    }
+    else
+    {
+      this->prev_gost_map = *p_ch;
+    }
     *p_ch = 'G';
     this->set_gost_set_flag(true);
   }
@@ -230,7 +277,10 @@ void Sv::gost_update()
       at_ch_yx = this->ch.get_yx_2();
     }
 
-    const pair<int, int> &next_yx = this->gost.get_next_yx(at_ch_yx);
+    const pair<int, int> &next_yx =
+        this->gost.get_next_yx(this->prev_gost, at_ch_yx);
+    cout << next_yx.first << " :: " << next_yx.second << endl;
+
     if (next_yx == at_ch_yx && gost_attack_target == 1)
     {
       this->shm_p->arr[next_yx.first][next_yx.second] = 'G';
@@ -245,7 +295,9 @@ void Sv::gost_update()
     }
 
     *p_ch = this->prev_gost_map;
+    this->prev_gost_map = this->shm_p->arr[next_yx.first][next_yx.second];
     this->shm_p->arr[next_yx.first][next_yx.second] = 'G';
+    this->set_gost_prev_yx(next_yx);
   }
   return;
 }
@@ -560,14 +612,15 @@ void Sv::boom_check_map()
 
 2. 일정 시간초 지나면 유령 등장
 - 유령은 지물 무시하고 이동
-- 1p와 2p중 아이템 점수 더 낮은 사람을 쫒아감
+- 1p와 2p중 랜덤
 - 유령 객체 만들고 캐릭터 참조 하도록
-- 유령 생성 시 아이템 점수 비교해서 누구 쫒을 건지 정함
 - 쫒을 캐릭 좌표 포인터로 얻음
 - 맵 업뎃 시 마다 해당 좌표로 가는 최단거리 구해서 이동함
 
 - 이 것 추가 쓰레드로 동작 시키기
 - 붐 업뎃에서 메시지 보내서 해당 쓰레드 꺠움으로써 동작
+- epoll 구조로 구현함
+-> 고스트 구현완료
 
 3. 캐릭터 중 사망 캐릭터 있다면
 - 스트림 프로세스에 시그널 보내서 게임오버 메시지 출력 후 종료
@@ -578,49 +631,60 @@ void *Sv::th_func(void *vp)
 {
   sleep(3);
 
-  Sv *this_p = (Sv *)vp;
-
-  sigset_t st_sigset = {};
-  sigemptyset(&st_sigset);
-  sigaddset(&st_sigset, SIGALRM);
-  sigaddset(&st_sigset, SIGINT);
-  int ret_p = pthread_sigmask(SIG_BLOCK, &st_sigset, NULL);
-  check_err::check("Sv::th_func() -> pthread_sigmask()", ret_p, -1);
-
-  struct itimerval st_itimerval = {};
-
-  struct timeval st_timeval = {};
-  st_timeval.tv_sec = 1;
-
-  struct timeval st_timeval_2 = {};
-  st_timeval_2.tv_sec = 1;
-
-  st_itimerval.it_interval = st_timeval;
-  st_itimerval.it_value = st_timeval_2;
-
-  int ret_setitimer = setitimer(ITIMER_REAL, &st_itimerval, NULL);
-  check_err::check("Sv::th_func() -> setitimer()", ret_setitimer, -1);
-
-  while (1)
+  try
   {
-    int sig_num = 0;
-    int ret_sigwait = sigwait(&st_sigset, &sig_num);
+    Sv *this_p = (Sv *)vp;
 
-    if (ret_sigwait != 0)
+    sigset_t st_sigset = {};
+    sigemptyset(&st_sigset);
+    sigaddset(&st_sigset, SIGALRM);
+    sigaddset(&st_sigset, SIGINT);
+    int ret_p = pthread_sigmask(SIG_BLOCK, &st_sigset, NULL);
+    check_err::check("Sv::th_func() -> pthread_sigmask()", ret_p, -1);
+
+    struct itimerval st_itimerval = {};
+
+    struct timeval st_timeval = {};
+    st_timeval.tv_sec = 1;
+
+    struct timeval st_timeval_2 = {};
+    st_timeval_2.tv_sec = 1;
+
+    st_itimerval.it_interval = st_timeval;
+    st_itimerval.it_value = st_timeval_2;
+
+    int ret_setitimer = setitimer(ITIMER_REAL, &st_itimerval, NULL);
+    check_err::check("Sv::th_func() -> setitimer()", ret_setitimer, -1);
+
+    while (1)
     {
-      ret_sigwait = -1;
+      int sig_num = 0;
+      int ret_sigwait = sigwait(&st_sigset, &sig_num);
+
+      if (ret_sigwait != 0)
+      {
+        ret_sigwait = -1;
+      }
+
+      cout << "sig" << endl;
+      sem_wait(this_p->sem_h);
+      // check_err::check("Sv::th_func() -> sem_wait()", ret_sem_wait, -1);
+
+      this_p->update_boom_map();
+
+      sem_post(this_p->sem_h);
+      // check_err::check("Sv::th_func() -> sem_post()", ret_sem_post, -1);
     }
-
-    check_err::check("Sv::th_func() -> sigwait()", ret_sigwait, -1);
-    sem_wait(this_p->sem_h);
-    // check_err::check("Sv::th_func() -> sem_wait()", ret_sem_wait, -1);
-
-    this_p->update_boom_map();
-
-    sem_post(this_p->sem_h);
-    // check_err::check("Sv::th_func() -> sem_post()", ret_sem_post, -1);
   }
-
+  catch (Exception err)
+  {
+    printf("err type == %s\n"
+           "err name == %s\n"
+           "err no ==%d\n",
+           err.get_err_type().c_str(), err.get_err_name().c_str(),
+           err.get_err_no());
+    return NULL;
+  }
   return NULL;
 }
 
@@ -641,15 +705,18 @@ void Sv::update_boom_map()
 
   this->gost_time++;
 
-  if (this->gost_flag == false && this->gost_time >= 30)
+  if (this->gost_flag == false && this->gost_time >= 20)
   {
     this->start_gost();
   }
-  else if (this->gost_flag == true && this->gost_time >= 30)
+  else if (this->gost_flag == true && this->gost_time >= 20)
   {
-    string buf_tmp = "1";
-    int ret_write = write(this->epoll_fd, buf_tmp.c_str(), 1);
+    uint64_t uni = 1;
+    /*
+    int ret_write = write(this->event_fd, &uni, sizeof(uni));
     check_err::check("Sv::update_boom_map() -> ret_write()", ret_write, -1);
+    */
+    write(this->event_fd, &uni, sizeof(uni));
   }
 
   this->gost_time++;
@@ -1242,6 +1309,250 @@ void Sv::set_map()
   village[12][10] = '#';
   village[12][11] = '#';
   village[12][12] = '#';
+  village[12][13] = ' ';
+  village[12][14] = '2';
+  //========================================
+  //========================================
+  for (int i = 0; i < 13; i++)
+  {
+    for (int j = 0; j < 15; j++)
+    {
+      this->shm_p->arr[i][j] = this->village[i][j];
+    }
+  }
+  return;
+}
+void Sv::set_map_2()
+{
+
+  /*
+  빈 공간 : 그냥 비워둠
+  집(못부심) : ^
+  레고블럭 : #
+  밀리는 상자 : %
+  나무(못부심) : &
+  수풀 : @
+  */
+
+  this->village.assign(13, vector<char>(15));
+  //========================================
+  village[0][0] = '1';
+  village[0][1] = ' ';
+  village[0][2] = ' ';
+  village[0][3] = ' ';
+  village[0][4] = ' ';
+  village[0][5] = ' ';
+  village[0][6] = ' ';
+  village[0][7] = ' ';
+  village[0][8] = ' ';
+  village[0][9] = ' ';
+  village[0][10] = ' ';
+  village[0][11] = ' ';
+  village[0][12] = ' ';
+  village[0][13] = ' ';
+  village[0][14] = ' ';
+  //========================================
+  // village[1][0] = ' ';
+  village[1][0] = ' ';
+  village[1][1] = ' ';
+  village[1][2] = ' ';
+  village[1][3] = ' ';
+  village[1][4] = ' ';
+  village[1][5] = ' ';
+  village[1][6] = ' ';
+  village[1][7] = ' ';
+  village[1][8] = ' ';
+  village[1][9] = ' ';
+  village[1][10] = ' ';
+  village[1][11] = ' ';
+  village[1][12] = ' ';
+  village[1][13] = ' ';
+  village[1][14] = ' ';
+  //========================================
+  village[2][0] = ' ';
+  village[2][1] = ' ';
+  village[2][2] = ' ';
+  village[2][3] = ' ';
+  village[2][4] = ' ';
+  village[2][5] = ' ';
+  village[2][6] = ' ';
+  village[2][7] = ' ';
+  village[2][8] = ' ';
+  village[2][9] = ' ';
+  village[2][10] = ' ';
+  village[2][11] = ' ';
+  village[2][12] = ' ';
+  village[2][13] = ' ';
+  village[2][14] = ' ';
+  //========================================
+  //========================================
+  village[3][0] = ' ';
+  village[3][1] = ' ';
+  village[3][2] = ' ';
+  village[3][3] = ' ';
+  village[3][4] = ' ';
+  village[3][5] = ' ';
+  village[3][6] = ' ';
+  village[3][7] = ' ';
+  village[3][8] = ' ';
+  village[3][9] = ' ';
+  village[3][10] = ' ';
+  village[3][11] = ' ';
+  village[3][12] = ' ';
+  village[3][13] = ' ';
+  village[3][14] = ' ';
+  //========================================
+  //========================================
+  village[4][0] = ' ';
+  village[4][1] = ' ';
+  village[4][2] = ' ';
+  village[4][3] = ' ';
+  village[4][4] = ' ';
+  village[4][5] = ' ';
+  village[4][6] = ' ';
+  village[4][7] = ' ';
+  village[4][8] = ' ';
+  village[4][9] = ' ';
+  village[4][10] = ' ';
+  village[4][11] = ' ';
+  village[4][12] = ' ';
+  village[4][13] = ' ';
+  village[4][14] = ' ';
+  //========================================
+  //========================================
+  village[5][0] = ' ';
+  village[5][1] = ' ';
+  village[5][2] = ' ';
+  village[5][3] = ' ';
+  village[5][4] = ' ';
+  village[5][5] = ' ';
+  village[5][6] = ' ';
+  village[5][7] = ' ';
+  village[5][8] = ' ';
+  village[5][9] = ' ';
+  village[5][10] = ' ';
+  village[5][11] = ' ';
+  village[5][12] = ' ';
+  village[5][13] = ' ';
+  village[5][14] = ' ';
+  //========================================
+  //========================================
+  village[6][0] = ' ';
+  village[6][1] = ' ';
+  village[6][2] = ' ';
+  village[6][3] = ' ';
+  village[6][4] = ' ';
+  village[6][5] = ' ';
+  village[6][6] = ' ';
+  village[6][7] = ' ';
+  village[6][8] = ' ';
+  village[6][9] = ' ';
+  village[6][10] = ' ';
+  village[6][11] = ' ';
+  village[6][12] = ' ';
+  village[6][13] = ' ';
+  village[6][14] = ' ';
+  //========================================
+  //========================================
+  village[7][0] = ' ';
+  village[7][1] = ' ';
+  village[7][2] = ' ';
+  village[7][3] = ' ';
+  village[7][4] = ' ';
+  village[7][5] = ' ';
+  village[7][6] = ' ';
+  village[7][7] = ' ';
+  village[7][8] = ' ';
+  village[7][9] = ' ';
+  village[7][10] = ' ';
+  village[7][11] = ' ';
+  village[7][12] = ' ';
+  village[7][13] = ' ';
+  village[7][14] = ' ';
+  //========================================
+  //========================================
+  village[8][0] = ' ';
+  village[8][1] = ' ';
+  village[8][2] = ' ';
+  village[8][3] = ' ';
+  village[8][4] = ' ';
+  village[8][5] = ' ';
+  village[8][6] = ' ';
+  village[8][7] = ' ';
+  village[8][8] = ' ';
+  village[8][9] = ' ';
+  village[8][10] = ' ';
+  village[8][11] = ' ';
+  village[8][12] = ' ';
+  village[8][13] = ' ';
+  village[8][14] = ' ';
+  //========================================
+  //========================================
+  village[9][0] = ' ';
+  village[9][1] = ' ';
+  village[9][2] = ' ';
+  village[9][3] = ' ';
+  village[9][4] = ' ';
+  village[9][5] = ' ';
+  village[9][6] = ' ';
+  village[9][7] = ' ';
+  village[9][8] = ' ';
+  village[9][9] = ' ';
+  village[9][10] = ' ';
+  village[9][11] = ' ';
+  village[9][12] = ' ';
+  village[9][13] = ' ';
+  village[9][14] = ' ';
+  //========================================
+  //========================================
+  village[10][0] = ' ';
+  village[10][1] = ' ';
+  village[10][2] = ' ';
+  village[10][3] = ' ';
+  village[10][4] = ' ';
+  village[10][5] = ' ';
+  village[10][6] = ' ';
+  village[10][7] = ' ';
+  village[10][8] = ' ';
+  village[10][9] = ' ';
+  village[10][10] = ' ';
+  village[10][11] = ' ';
+  village[10][12] = ' ';
+  village[10][13] = ' ';
+  village[10][14] = ' ';
+  //========================================
+  //========================================
+  village[11][0] = ' ';
+  village[11][1] = ' ';
+  village[11][2] = ' ';
+  village[11][3] = ' ';
+  village[11][4] = ' ';
+  village[11][5] = ' ';
+  village[11][6] = ' ';
+  village[11][7] = ' ';
+  village[11][8] = ' ';
+  village[11][9] = ' ';
+  village[11][10] = ' ';
+  village[11][11] = ' ';
+  village[11][12] = ' ';
+  village[11][13] = ' ';
+  // village[11][14] = ' ';
+  village[11][14] = ' ';
+  //========================================
+  //========================================
+  village[12][0] = ' ';
+  village[12][1] = ' ';
+  village[12][2] = ' ';
+  village[12][3] = ' ';
+  village[12][4] = ' ';
+  village[12][5] = ' ';
+  village[12][6] = ' ';
+  village[12][7] = ' ';
+  village[12][8] = ' ';
+  village[12][9] = ' ';
+  village[12][10] = ' ';
+  village[12][11] = ' ';
+  village[12][12] = ' ';
   village[12][13] = ' ';
   village[12][14] = '2';
   //========================================

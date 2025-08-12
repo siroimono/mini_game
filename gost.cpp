@@ -141,7 +141,13 @@ void Gost::gost()
   }
   return;
 }
+
 const pair<int, int> &Gost::get_next_yx(const pair<int, int> &ch_yx)
 {
   return this->mp[ch_yx];
+}
+
+const int Gost::get_attack_target()
+{
+  return this->attack_target;
 }

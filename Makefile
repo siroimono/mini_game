@@ -7,7 +7,7 @@ LDLIBS = -lncurses
 TARGET = game
 
 # 개별 오브젝트 파일들
-OBJS = main.o Server.o Support.o UI.o Character.o
+OBJS = main.o Server.o Support.o UI.o Character.o gost.o
 DEPS = $(OBJS:.o=.d)
 
 # 1. 최종 타겟
@@ -28,6 +28,9 @@ Server.o: Server.cpp Server.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 Character.o: Character.cpp Character.h
+	$(CC) $(CFLAGS) -c $< -o $@
+	
+gost.o: gost.cpp gost.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # 3. 청소용

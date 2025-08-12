@@ -3,15 +3,21 @@
 #include <csignal>
 #include <fcntl.h>
 #include <semaphore.h>
+#include <sys/epoll.h>
+#include <sys/eventfd.h>
 
 Sv::Sv(Ch &ch) : ch(ch)
 {
   this->prev_yx_1 = this->ch.get_yx_1();
   this->prev_yx_2 = this->ch.get_yx_2();
+  int ret_ep = epoll_create1(0);
+  check_err::check("Sv(Ch &ch) -> epoll_create1()", ret_ep, -1);
 }
 
 Sv::~Sv()
 {
+  close(this->event_fd);
+  epoll_ctl(this->epoll_fd, EPOLL_CTL_DEL, this->event_fd, NULL);
 }
 
 void Sv::open_s()
@@ -46,10 +52,13 @@ void Sv::open_s()
 
   this->set_sem_p(sem_h);
 
-  this->boom_check_map();
+  // this->boom_check_map();
 
   int stat;
-  waitpid(pid, &stat, 0);
+  int ret_waitpid = waitpid(pid, &stat, 0);
+  check_err::check("open_s -> waitpid()", ret_waitpid, -1);
+
+  return;
 }
 
 void Sv::stream_map()
@@ -138,9 +147,22 @@ void Sv::start_gost()
 {
   pthread_t tid;
   pthread_create(&tid, NULL, th_func_gost, (void *)this);
+  int ret_eventfd = eventfd(0, EFD_NONBLOCK);
+  check_err::check("start_gost() -> eventfd()", ret_eventfd, -1);
+  this->event_fd = ret_eventfd;
+
+  struct epoll_event st_epoll_event = {};
+  st_epoll_event.events = EPOLLIN;
+  st_epoll_event.data.fd = this->event_fd;
+
+  int ret_epoll_ctl =
+      epoll_ctl(this->epoll_fd, EPOLL_CTL_ADD, this->event_fd, &st_epoll_event);
+  check_err::check("start_gost() -> epoll_ctl()", ret_epoll_ctl, -1);
+
+  return;
 }
 
-static void *th_func_gost(void *vp)
+void *Sv::th_func_gost(void *vp)
 {
   Sv *this_p = (Sv *)vp;
   if (this_p->get_gost_set_flag() == false)
@@ -166,31 +188,66 @@ static void *th_func_gost(void *vp)
   }
 
   sem_t *sem_h = this_p->get_sem_p();
-  sem_wait(sem_h);
-  this_p->gost_update();
-  sem_post(sem_h);
+  struct epoll_event st_epoll_event = {};
+  char buf_tmp[1024];
+  memset(buf_tmp, 0, 1024);
+
+  while (1)
+  {
+    // epoll wait 으로 블럭킹 하고있기
+    // epoll로 시그널 대신하는것도 해보자..
+    sem_wait(sem_h);
+    int ret_epoll_wait = epoll_wait(this_p->epoll_fd, &st_epoll_event, 1, -1);
+    check_err::check("Sv::th_func_gost() -> epoll_wait()", ret_epoll_wait, -1);
+    this_p->gost_update();
+    int ret_read = read(this_p->event_fd, &buf_tmp, 1024);
+    check_err::check("Sv::th_func_gost() -> read()", ret_read, -1);
+    sem_post(sem_h);
+  }
 }
 
 void Sv::gost_update()
 {
   char *p_ch = &this->shm_p->arr[this->prev_gost.first][this->prev_gost.second];
-  this->prev_gost_map.first.first = this->prev_gost.first;
-  this->prev_gost_map.first.second = this->prev_gost.second;
-  this->prev_gost_map.second = *p_ch;
+
+  int gost_attack_target = this->gost.get_attack_target();
 
   if (this->get_gost_set_flag() == false)
   {
+    this->prev_gost_map = *p_ch;
     *p_ch = 'G';
     this->set_gost_set_flag(true);
   }
   else
   {
-    const pair<int, int> &next_yx = this->gost.get_next_yx(this->ch.get_yx_1());
-    if (next_yx == this->ch.get_yx_1())
+    pair<int, int> at_ch_yx;
+    if (gost_attack_target == 1)
     {
-      gost_cath_char()
+      at_ch_yx = this->ch.get_yx_1();
     }
+    else if (gost_attack_target == 2)
+    {
+      at_ch_yx = this->ch.get_yx_2();
+    }
+
+    const pair<int, int> &next_yx = this->gost.get_next_yx(at_ch_yx);
+    if (next_yx == at_ch_yx && gost_attack_target == 1)
+    {
+      this->shm_p->arr[next_yx.first][next_yx.second] = 'G';
+      this->ch.set_lock_1(false);
+      game_over(1);
+    }
+    else if (next_yx == at_ch_yx && gost_attack_target == 2)
+    {
+      this->shm_p->arr[next_yx.first][next_yx.second] = 'G';
+      this->ch.set_lock_2(false);
+      game_over(2);
+    }
+
+    *p_ch = this->prev_gost_map;
+    this->shm_p->arr[next_yx.first][next_yx.second] = 'G';
   }
+  return;
 }
 
 void Sv::set_gost()
@@ -201,6 +258,11 @@ void Sv::set_gost()
 const bool Sv::get_gost_set_flag()
 {
   return this->gost_set_flag;
+}
+
+void Sv::game_over(const int ch)
+{
+  return;
 }
 
 void Sv::set_gost_prev_yx(const pair<int, int> &yx)
@@ -549,7 +611,7 @@ void *Sv::th_func(void *vp)
       ret_sigwait = -1;
     }
 
-    // check_err::check("Sv::th_func() -> sigwait()", ret_sigwait, -1);
+    check_err::check("Sv::th_func() -> sigwait()", ret_sigwait, -1);
     sem_wait(this_p->sem_h);
     // check_err::check("Sv::th_func() -> sem_wait()", ret_sem_wait, -1);
 
@@ -564,7 +626,7 @@ void *Sv::th_func(void *vp)
 
 void Sv::update_boom_map()
 {
-  cout << "Sv::update_boom_map() :: use tid = " << gettid() << endl;
+  // cout << "Sv::update_boom_map() :: use tid = " << gettid() << endl;
 
   for (int i = 0; i < 13; i++)
   {
@@ -577,9 +639,17 @@ void Sv::update_boom_map()
     }
   }
 
-  if (this->gost_flag == false && this->gost_time >= 600)
+  this->gost_time++;
+
+  if (this->gost_flag == false && this->gost_time >= 30)
   {
     this->start_gost();
+  }
+  else if (this->gost_flag == true && this->gost_time >= 30)
+  {
+    string buf_tmp = "1";
+    int ret_write = write(this->epoll_fd, buf_tmp.c_str(), 1);
+    check_err::check("Sv::update_boom_map() -> ret_write()", ret_write, -1);
   }
 
   this->gost_time++;

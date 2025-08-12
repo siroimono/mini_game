@@ -22,6 +22,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/epoll.h>
+#include <sys/eventfd.h>
 #include <sys/mman.h>
 #include <sys/stat.h> // mode_t
 #include <sys/time.h>
@@ -39,6 +41,9 @@ class Sv
 private:
   vector<vector<char>> village;
   struct shm_arr *shm_p;
+  int epoll_fd;
+  int event_fd;
+
   Ch &ch;
   Gost gost;
 
@@ -49,7 +54,7 @@ private:
   pair<int, int> prev_yx_1;
   pair<int, int> prev_yx_2;
   pair<int, int> prev_gost;
-  pair<pair<int, int>, char> prev_gost_map;
+  char prev_gost_map;
 
   vector<vector<int>> visitor;
   vector<int> dy = {-1, 0, 1,  0, -2, 0, 2,  0, -3, 0,
@@ -89,9 +94,10 @@ public:
   void set_gost();
   const bool get_gost_set_flag();
   void set_gost_prev_yx(const pair<int, int> &yx);
-  void gost_cath_char();
 
   void set_gost_set_flag(const bool set);
+
+  void game_over(const int ch);
 
   void set_cmd_1_Sv(const int &cmd, const int &flag);
   void set_cmd_2_Sv(const int &cmd, const int &flag);

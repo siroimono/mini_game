@@ -53,19 +53,18 @@ void UI::control()
   noecho();
   keypad(stdscr, TRUE);
   curs_set(0);
-
+  cout << "????????" << endl;
   while (1)
   {
     int flag = 0;
     int ch = getch();
+    printw("?\n");
     sem_wait(this->sem_h);
 
     if (ch == 119 || ch == 97 || ch == 115 || ch == 100)
     {
-      printw("?_1\n");
       if (this->sv.get_lock_1() != true)
       {
-        printw("?_2\n");
         flag = 1;
         this->sv.set_cmd_1_Sv(ch, flag);
       }

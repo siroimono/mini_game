@@ -499,6 +499,30 @@ void Ch::set_die_2(const bool set)
   this->die_2 = set;
 }
 
+void Ch::set_die_cnt_1(const int set)
+{
+  if (set == 1)
+  {
+    this->die_cnt_1 = 3;
+  }
+  else if (set == -1)
+  {
+    this->die_cnt_1--;
+  }
+}
+
+void Ch::set_die_cnt_2(const int set)
+{
+  if (set == 1)
+  {
+    this->die_cnt_2 = 3;
+  }
+  else if (set == -1)
+  {
+    this->die_cnt_2--;
+  }
+}
+
 bool &Ch::get_item_car_1()
 {
   return this->item_car_1;
@@ -538,6 +562,16 @@ const bool Ch::get_die_2()
 {
 
   return this->die_2;
+}
+
+const int Ch::get_die_cnt_1()
+{
+  return this->die_cnt_1;
+}
+
+const int Ch::get_die_cnt_2()
+{
+  return this->die_cnt_2;
 }
 
 void Ch::set_shm_p(struct shm_arr *shm_p)

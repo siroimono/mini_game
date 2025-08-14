@@ -111,6 +111,9 @@ private:
   bool die_1 = false;
   bool die_2 = false;
 
+  int die_cnt_1 = 3;
+  int die_cnt_2 = 3;
+
 public:
   Ch();
   ~Ch();
@@ -148,6 +151,9 @@ public:
   void set_die_1(const bool set);
   void set_die_2(const bool set);
 
+  void set_die_cnt_1(const int set);
+  void set_die_cnt_2(const int set);
+
   void up_boom_num_1();
   void down_boom_num_1();
   void up_boom_num_2();
@@ -177,6 +183,9 @@ public:
 
   const bool get_die_1();
   const bool get_die_2();
+
+  const int get_die_cnt_1();
+  const int get_die_cnt_2();
 
   void set_shm_p(struct shm_arr *shm_p);
 

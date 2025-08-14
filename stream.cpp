@@ -163,6 +163,10 @@ int main()
 
   const char *sky = "\033[36m"; // 부실 수 있는 물체
 
+  const char *bk_red = "\033[41m";
+
+  const char *white = "\033[37m"; // 부실 수 있는 물체
+
   const char *reset = "\033[0m"; // 부실 수 있는 물체
 
   int shm_fd = shm_open("/shm_map", O_RDONLY, 0);
@@ -208,6 +212,10 @@ int main()
         else if (tmp_c == '#' || tmp_c == '%')
         {
           printf("%s%c%s", sky, tmp_c, reset);
+        }
+        else if (tmp_c == 'G')
+        {
+          printf("%s%s%c%s", bk_red, white, tmp_c, reset);
         }
         else
         {

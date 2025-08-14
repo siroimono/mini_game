@@ -246,11 +246,9 @@ void *Sv::th_func_gost(void *vp)
 
 void Sv::gost_update()
 {
-  cout << "gost up" << endl;
   char *p_ch = &this->shm_p->arr[this->prev_gost.first][this->prev_gost.second];
 
   int gost_attack_target = this->gost.get_attack_target();
-  cout << "attack " << gost_attack_target << endl;
 
   if (this->get_gost_set_flag() == false)
   {
@@ -279,7 +277,6 @@ void Sv::gost_update()
 
     const pair<int, int> &next_yx =
         this->gost.get_next_yx(this->prev_gost, at_ch_yx);
-    cout << next_yx.first << " :: " << next_yx.second << endl;
 
     if (next_yx == at_ch_yx && gost_attack_target == 1)
     {
@@ -314,6 +311,19 @@ const bool Sv::get_gost_set_flag()
 
 void Sv::game_over(const int ch)
 {
+  if (ch == 1)
+  {
+    cout << "game over 1" << endl;
+  }
+  else if (ch == 2)
+  {
+    cout << "game over 1" << endl;
+  }
+  else if (ch == 3)
+  {
+    cout << "game over 1" << endl;
+  }
+
   return;
 }
 
@@ -339,7 +349,8 @@ void Sv::update_map(const int &flag, const int &cmd)
         this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second];
 
     if (tmp_c == '1' || (tmp_c == '3' && this->ch.get_item_car_1() == false) ||
-        (tmp_c == '@' && this->ch.get_item_car_1() == false))
+        (tmp_c == '@' && this->ch.get_item_car_1() == false &&
+         this->get_flag_ch_1_Sv() == true))
     {
       if (yx_1 != this->prev_yx_1)
       {
@@ -407,7 +418,8 @@ void Sv::update_map(const int &flag, const int &cmd)
         this->prev_yx_1 = yx_1;
       }
     }
-    else if (tmp_c == 'X')
+    else if (tmp_c == 'X' ||
+             (tmp_c == '@' && this->get_flag_ch_1_Sv() == false))
     {
       if (yx_1 != this->prev_yx_1)
       {
@@ -447,7 +459,8 @@ void Sv::update_map(const int &flag, const int &cmd)
         this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second];
 
     if (tmp_c == '2' || (tmp_c == '4' && this->ch.get_item_car_2() == false) ||
-        (tmp_c == '@' && this->ch.get_item_car_2() == false))
+        (tmp_c == '@' && this->ch.get_item_car_2() == false &&
+         this->get_flag_ch_2_Sv() == true))
     {
       if (yx_2 != this->prev_yx_2)
       {
@@ -513,7 +526,8 @@ void Sv::update_map(const int &flag, const int &cmd)
         this->prev_yx_2 = yx_2;
       }
     }
-    else if (tmp_c == 'X')
+    else if (tmp_c == 'X' ||
+             (tmp_c == '@' && this->get_flag_ch_2_Sv() == false))
     {
       if (yx_2 != this->prev_yx_2)
       {
@@ -609,6 +623,7 @@ void Sv::boom_check_map()
 탈 것 구현 완료
 / 바늘 구현 필요 -> 바늘 구현 완료
 사망 했을 때 수풀 들어갔다 나오면 이미지만 부활함 수정 필요
+-> 수정 완료
 
 2. 일정 시간초 지나면 유령 등장
 - 유령은 지물 무시하고 이동
@@ -625,6 +640,23 @@ void Sv::boom_check_map()
 3. 캐릭터 중 사망 캐릭터 있다면
 - 스트림 프로세스에 시그널 보내서 게임오버 메시지 출력 후 종료
 - 다른 루프들도 다 종료
+
+- 사망 캐릭터 X이후 3초 유예기간 준 후 game over
+-> 테스트 중
+
+- 다른 캐릭터가 잡아도 game over
+-> 구현 필요
+
+- 고스트 한태 잡히면 화면 3초 정지 후 game over
+- pipe 로 스트림 프로세스한태 메시지 주요 epoll로
+- 감지해서 game over 메시지 출력할 수 있도록
+-> 구현 필요
+
+3,4 일 떄 폭탄 터지면 소멸함 수정 필요
+-> 수정함
+-> 그런대 바로 옆에 3/4 대면 폭탄 2번 터지는 버그 발생함
+... 수정필요
+
 */
 
 void *Sv::th_func(void *vp)
@@ -705,11 +737,11 @@ void Sv::update_boom_map()
 
   this->gost_time++;
 
-  if (this->gost_flag == false && this->gost_time >= 20)
+  if (this->gost_flag == false && this->gost_time >= 300)
   {
     this->start_gost();
   }
-  else if (this->gost_flag == true && this->gost_time >= 20)
+  else if (this->gost_flag == true && this->gost_time >= 300)
   {
     uint64_t uni = 1;
     /*
@@ -717,6 +749,29 @@ void Sv::update_boom_map()
     check_err::check("Sv::update_boom_map() -> ret_write()", ret_write, -1);
     */
     write(this->event_fd, &uni, sizeof(uni));
+  }
+
+  if (this->ch.get_die_1() == true)
+  {
+    this->ch.set_die_cnt_1(-1);
+  }
+
+  if (this->ch.get_die_2() == true)
+  {
+    this->ch.set_die_cnt_2(-1);
+  }
+
+  if (this->ch.get_die_cnt_1() <= 0)
+  {
+    this->game_over(1);
+  }
+  else if (this->ch.get_die_cnt_2() <= 0)
+  {
+    this->game_over(2);
+  }
+  else if ((this->ch.get_die_cnt_1() <= 0) && (this->ch.get_die_cnt_2() <= 0))
+  {
+    this->game_over(3);
   }
 
   this->gost_time++;
@@ -756,6 +811,7 @@ void Sv::update_boom_map()
     }
     if (this->ch.get_flag_ch_1() == false && this->ch.get_die_1() == false)
     {
+      cout << "???1" << endl;
       pair<int, int> yx = this->ch.get_yx_1();
       this->shm_p->arr[yx.first][yx.second] = 'X';
       this->ch.set_lock_1(true);
@@ -764,6 +820,7 @@ void Sv::update_boom_map()
 
     if (this->ch.get_flag_ch_2() == false && this->ch.get_die_2() == false)
     {
+      cout << "???2" << endl;
       pair<int, int> yx = this->ch.get_yx_2();
       this->shm_p->arr[yx.first][yx.second] = 'X';
       this->ch.set_lock_2(true);
@@ -810,6 +867,20 @@ void Sv::boom_boom(struct st_boom *boom)
   q.push(boom);
 
   visitor[q.front()->yx.first][q.front()->yx.second] = 1;
+
+  if (this->shm_p->arr[q.front()->yx.first][q.front()->yx.second] == '1' ||
+      this->shm_p->arr[q.front()->yx.first][q.front()->yx.second] == '3')
+  {
+    cout << "die 1" << endl;
+    this->ch.set_flag_ch_1(false);
+  }
+  else if (this->shm_p->arr[q.front()->yx.first][q.front()->yx.second] == '2' ||
+           this->shm_p->arr[q.front()->yx.first][q.front()->yx.second] == '4')
+  {
+    cout << "die 2" << endl;
+    this->ch.set_flag_ch_2(false);
+  }
+
   this->shm_p->arr[q.front()->yx.first][q.front()->yx.second] = 'W';
 
   while (!q.empty())

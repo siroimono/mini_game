@@ -5,6 +5,7 @@
 #include <semaphore.h>
 #include <sys/epoll.h>
 #include <sys/eventfd.h>
+#include <unistd.h>
 
 Sv::Sv(Ch &ch) : ch(ch)
 {
@@ -19,6 +20,7 @@ Sv::~Sv()
 {
   close(this->event_fd);
   epoll_ctl(this->epoll_fd, EPOLL_CTL_DEL, this->event_fd, NULL);
+  close(this->fifo_fd);
 }
 
 void Sv::open_s()
@@ -48,6 +50,18 @@ void Sv::open_s()
     sleep(1);
     this->stream_map();
   }
+
+  int ret_unlink = unlink("fifo_game");
+  if (ret_unlink == -1 && errno != ENOENT)
+  {
+    check_err::check("open_s() -> unlink()", ret_unlink, -1);
+  }
+
+  int ret_mkfifo = mkfifo("fifo_game", 0755);
+  check_err::check("open_s() -> mkfifo()", ret_mkfifo, -1);
+
+  this->fifo_fd = open("fifo_game", O_WRONLY);
+  check_err::check("open_s() -> open()", this->fifo_fd, -1);
 
   sem_t *sem_h = sem_open("/sem_game", O_CREAT, 0755, 1);
   check_err::check<sem_t *>("Sv::open_s() -> sem_open()", sem_h, (sem_t *)-1);
@@ -135,6 +149,7 @@ void Sv::use_item_niddle(const int &flag)
     this->ch.set_item_niddle_1(false);
     this->ch.set_flag_ch_1(true);
     this->ch.set_die_1(false);
+    this->ch.set_die_cnt_1(1);
 
     pair<int, int> yx_1 = this->ch.get_yx_1();
     this->shm_p->arr[yx_1.first][yx_1.second] = '1';
@@ -145,6 +160,7 @@ void Sv::use_item_niddle(const int &flag)
     this->ch.set_item_niddle_2(false);
     this->ch.set_flag_ch_2(true);
     this->ch.set_die_2(false);
+    this->ch.set_die_cnt_2(1);
 
     pair<int, int> yx_2 = this->ch.get_yx_2();
     this->shm_p->arr[yx_2.first][yx_2.second] = '2';
@@ -311,18 +327,25 @@ const bool Sv::get_gost_set_flag()
 
 void Sv::game_over(const int ch)
 {
+  this->ch.set_lock_1(false);
+  this->ch.set_lock_2(false);
+
+  string buf;
   if (ch == 1)
   {
-    cout << "game over 1" << endl;
+    buf += "2";
   }
   else if (ch == 2)
   {
-    cout << "game over 1" << endl;
+    buf += "1";
   }
   else if (ch == 3)
   {
-    cout << "game over 1" << endl;
+    buf += "3";
   }
+
+  int ret_write = write(this->fifo_fd, buf.c_str(), buf.size());
+  check_err::check("game_over() -> write", ret_write, -1);
 
   return;
 }
@@ -368,6 +391,11 @@ void Sv::update_map(const int &flag, const int &cmd)
         {
           *p_c = '5';
         }
+        else if (*p_c == 'X')
+        {
+          *p_c = '1';
+          this->game_over(2);
+        }
         else
         {
           *p_c = '1';
@@ -400,6 +428,11 @@ void Sv::update_map(const int &flag, const int &cmd)
         {
           *p_c = '5';
           this->update_mv_box(flag, cmd, yx_1);
+        }
+        else if (*p_c == 'X')
+        {
+          *p_c = '5';
+          this->game_over(2);
         }
         else
         {
@@ -478,6 +511,11 @@ void Sv::update_map(const int &flag, const int &cmd)
         {
           *p_c = '6';
         }
+        else if (*p_c == 'X')
+        {
+          *p_c = '2';
+          this->game_over(1);
+        }
         else
         {
           *p_c = '2';
@@ -509,6 +547,11 @@ void Sv::update_map(const int &flag, const int &cmd)
         {
           *p_c = '6';
           this->update_mv_box(flag, cmd, yx_2);
+        }
+        else if (*p_c == 'X')
+        {
+          *p_c = '6';
+          this->game_over(1);
         }
         else
         {
@@ -655,7 +698,9 @@ void Sv::boom_check_map()
 3,4 일 떄 폭탄 터지면 소멸함 수정 필요
 -> 수정함
 -> 그런대 바로 옆에 3/4 대면 폭탄 2번 터지는 버그 발생함
-... 수정필요
+... 수정필요 -> 완료
+
+
 
 */
 
@@ -761,17 +806,17 @@ void Sv::update_boom_map()
     this->ch.set_die_cnt_2(-1);
   }
 
-  if (this->ch.get_die_cnt_1() <= 0)
+  if ((this->ch.get_die_cnt_1() <= 0) && (this->ch.get_die_cnt_2() <= 0))
+  {
+    this->game_over(3);
+  }
+  else if (this->ch.get_die_cnt_1() <= 0)
   {
     this->game_over(1);
   }
   else if (this->ch.get_die_cnt_2() <= 0)
   {
     this->game_over(2);
-  }
-  else if ((this->ch.get_die_cnt_1() <= 0) && (this->ch.get_die_cnt_2() <= 0))
-  {
-    this->game_over(3);
   }
 
   this->gost_time++;
@@ -977,6 +1022,83 @@ void Sv::boom_boom(struct st_boom *boom)
         visitor[ny][nx] = 1;
         this->shm_p->arr[ny][nx] = 'W';
       }
+      else if (this->shm_p->arr[ny][nx] == '3')
+      {
+        if (this->ch.get_item_car_1() == true)
+        {
+          this->ch.get_item_car_1() = false;
+          this->ch.set_car_destory_1(true);
+        }
+        else if (this->ch.get_item_car_1() == false)
+        {
+          this->ch.set_flag_ch_1(false);
+        }
+
+        pair<int, int> yx;
+        yx.first = ny;
+        yx.second = nx;
+
+        vector<struct st_boom> *boom_all = this->ch.get_boom();
+        for (auto &v : (*boom_all))
+        {
+          if (v.yx == yx && v.ox == true)
+          {
+            if (v.how == 1)
+            {
+              this->ch.up_boom_num_1();
+            }
+            if (v.how == 2)
+            {
+              this->ch.up_boom_num_2();
+            }
+            v.ox = false;
+            q.push(&v);
+
+            break;
+          }
+        }
+        visitor[ny][nx] = 1;
+        this->shm_p->arr[ny][nx] = 'W';
+      }
+      else if (this->shm_p->arr[ny][nx] == '4')
+      {
+        if (this->ch.get_item_car_2() == true)
+        {
+          this->ch.get_item_car_2() = false;
+          this->ch.set_car_destory_2(true);
+        }
+        else if (this->ch.get_item_car_2() == false)
+        {
+          this->ch.set_flag_ch_2(false);
+        }
+
+        pair<int, int> yx;
+        yx.first = ny;
+        yx.second = nx;
+
+        vector<struct st_boom> *boom_all = this->ch.get_boom();
+        for (auto &v : (*boom_all))
+        {
+          if (v.yx == yx && v.ox == true)
+          {
+            if (v.how == 1)
+            {
+              this->ch.up_boom_num_1();
+            }
+            if (v.how == 2)
+            {
+              this->ch.up_boom_num_2();
+            }
+            v.ox = false;
+            q.push(&v);
+
+            break;
+          }
+        }
+
+        visitor[ny][nx] = 1;
+        this->shm_p->arr[ny][nx] = 'W';
+      }
       else if (this->shm_p->arr[ny][nx] == ' ' ||
                this->shm_p->arr[ny][nx] == '@' ||
                this->shm_p->arr[ny][nx] == '+' ||
@@ -987,8 +1109,7 @@ void Sv::boom_boom(struct st_boom *boom)
         visitor[ny][nx] = 1;
         this->shm_p->arr[ny][nx] = 'W';
       }
-      else if (this->shm_p->arr[ny][nx] == '1' ||
-               this->shm_p->arr[ny][nx] == '3')
+      else if (this->shm_p->arr[ny][nx] == '1')
       {
         this->ch.set_flag_ch_1(false);
 
@@ -1000,8 +1121,7 @@ void Sv::boom_boom(struct st_boom *boom)
         this->ch.get_item_car_1() = false;
         this->ch.set_car_destory_1(true);
       }
-      else if (this->shm_p->arr[ny][nx] == '2' ||
-               this->shm_p->arr[ny][nx] == '4')
+      else if (this->shm_p->arr[ny][nx] == '2')
       {
         this->ch.set_flag_ch_2(false);
         visitor[ny][nx] = 1;

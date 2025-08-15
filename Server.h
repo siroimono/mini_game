@@ -43,6 +43,7 @@ private:
   struct shm_arr *shm_p;
   int epoll_fd;
   int event_fd;
+  int fifo_fd;
 
   Ch &ch;
   Gost gost;

@@ -92,6 +92,8 @@ bool Ch::check_map(const int &y, const int &x, const int &cmd, const int &flag)
   char item_life = '!';
   char item_car = '=';
 
+  char RIP = 'X';
+
   if (this->shm_p->arr[y][x] == mv_box && flag == 1)
   {
     if (cmd == 119)
@@ -155,7 +157,8 @@ bool Ch::check_map(const int &y, const int &x, const int &cmd, const int &flag)
     }
   }
 
-  if (this->shm_p->arr[y][x] == emp || this->shm_p->arr[y][x] == forest)
+  if (this->shm_p->arr[y][x] == emp || this->shm_p->arr[y][x] == forest ||
+      this->shm_p->arr[y][x] == RIP)
   {
     return false;
   }
@@ -367,7 +370,7 @@ void Ch::set_boom_1(const int &cmd)
   st_boom1.ox = true;
   st_boom1.how = 1;
 
-  cout << this->boom_num_1 << endl;
+  // cout << this->boom_num_1 << endl;
   this->boom_all.push_back(st_boom1);
   return;
 }
@@ -503,7 +506,7 @@ void Ch::set_die_cnt_1(const int set)
 {
   if (set == 1)
   {
-    this->die_cnt_1 = 3;
+    this->die_cnt_1 = 5;
   }
   else if (set == -1)
   {
@@ -515,7 +518,7 @@ void Ch::set_die_cnt_2(const int set)
 {
   if (set == 1)
   {
-    this->die_cnt_2 = 3;
+    this->die_cnt_2 = 5;
   }
   else if (set == -1)
   {

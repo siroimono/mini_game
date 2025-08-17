@@ -35,7 +35,9 @@ RAII_fd::RAII_fd(int fd, const string &name)
 RAII_fd::~RAII_fd()
 {
   int ret_close = close(fd);
-  check_err::check("close", ret_close, -1);
+
+  string end_msg = "close() " + this->name;
+  check_err::check(end_msg, ret_close, -1);
 }
 
 int RAII_fd::get_fd()

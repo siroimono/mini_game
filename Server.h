@@ -48,9 +48,14 @@ private:
   Ch &ch;
   Gost gost;
 
-  int gost_time;
+  int gost_time = 0;
   bool gost_flag = false;
   bool gost_set_flag = false;
+
+  bool end_game = false;
+
+  string th1_end;
+  string th2_end;
 
   pair<int, int> prev_yx_1;
   pair<int, int> prev_yx_2;

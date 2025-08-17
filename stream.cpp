@@ -182,7 +182,7 @@ int main()
     int fps_ms = 1000 / fps;
     int win_who = 0;
 
-    int fifo_fd = open("fifo_game", O_RDONLY);
+    int fifo_fd = open("fifo_game", O_RDWR);
     check_err::check("open()", fifo_fd, -1);
 
     int fd_epoll = epoll_create1(0);
@@ -342,7 +342,7 @@ int main()
       win_p = "Draw Game \n";
     }
 
-    for (int i = 0; i < 100; i++)
+    for (int i = 0; i < 10; i++)
     {
       cout << game_over << endl;
       this_thread::sleep_for(chrono::milliseconds(300));
@@ -350,7 +350,14 @@ int main()
       this_thread::sleep_for(chrono::milliseconds(300));
     }
 
-    int ret_munmap = munmap(&shm_p, 4096);
+    string buf_end = "end";
+    int ret_write = write(fifo_fd, buf_end.c_str(), buf_end.size());
+    check_err::check("write()", ret_write, -1);
+
+    int ret_close_fifo = close(fifo_fd);
+    check_err::check("close()", ret_close_fifo, -1);
+
+    int ret_munmap = munmap(shm_p, 4096);
     check_err::check("munmap()", ret_munmap, -1);
 
     int ret_close = close(shm_fd);

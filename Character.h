@@ -111,8 +111,8 @@ private:
   bool die_1 = false;
   bool die_2 = false;
 
-  int die_cnt_1 = 3;
-  int die_cnt_2 = 3;
+  int die_cnt_1 = 5;
+  int die_cnt_2 = 5;
 
 public:
   Ch();

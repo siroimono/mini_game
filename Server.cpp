@@ -18,9 +18,18 @@ Sv::Sv(Ch &ch) : ch(ch)
 
 Sv::~Sv()
 {
-  close(this->event_fd);
-  epoll_ctl(this->epoll_fd, EPOLL_CTL_DEL, this->event_fd, NULL);
-  close(this->fifo_fd);
+  int ret_close_event_fd = close(this->event_fd);
+  check_err::check("~Sv -> close()", ret_close_event_fd, -1);
+
+  int ret_ep_ctl =
+      epoll_ctl(this->epoll_fd, EPOLL_CTL_DEL, this->event_fd, NULL);
+  check_err::check("~Sv -> epoll_ctl()", ret_ep_ctl, -1);
+
+  int ret_clost_fifo_fd = close(this->fifo_fd);
+  check_err::check("~Sv -> close()", ret_clost_fifo_fd, -1);
+
+  int ret_munmap = munmap(this->shm_p, 4096);
+  check_err::check("~Sv -> close()", ret_munmap, -1);
 }
 
 void Sv::open_s()
@@ -60,7 +69,7 @@ void Sv::open_s()
   int ret_mkfifo = mkfifo("fifo_game", 0755);
   check_err::check("open_s() -> mkfifo()", ret_mkfifo, -1);
 
-  this->fifo_fd = open("fifo_game", O_WRONLY);
+  this->fifo_fd = open("fifo_game", O_RDWR);
   check_err::check("open_s() -> open()", this->fifo_fd, -1);
 
   sem_t *sem_h = sem_open("/sem_game", O_CREAT, 0755, 1);
@@ -294,23 +303,28 @@ void Sv::gost_update()
     const pair<int, int> &next_yx =
         this->gost.get_next_yx(this->prev_gost, at_ch_yx);
 
-    if (next_yx == at_ch_yx && gost_attack_target == 1)
-    {
-      this->shm_p->arr[next_yx.first][next_yx.second] = 'G';
-      this->ch.set_lock_1(false);
-      game_over(1);
-    }
-    else if (next_yx == at_ch_yx && gost_attack_target == 2)
-    {
-      this->shm_p->arr[next_yx.first][next_yx.second] = 'G';
-      this->ch.set_lock_2(false);
-      game_over(2);
-    }
+    const pair<int, int> &yx_1p = this->ch.get_yx_1();
+    const pair<int, int> &yx_2p = this->ch.get_yx_2();
+
+    cout << gost_attack_target << "..." << endl;
 
     *p_ch = this->prev_gost_map;
     this->prev_gost_map = this->shm_p->arr[next_yx.first][next_yx.second];
     this->shm_p->arr[next_yx.first][next_yx.second] = 'G';
     this->set_gost_prev_yx(next_yx);
+
+    if (next_yx == yx_1p)
+    {
+      // this->shm_p->arr[next_yx.first][next_yx.second] = 'G';
+      this->ch.set_lock_1(false);
+      game_over(1);
+    }
+    else if (next_yx == yx_2p)
+    {
+      // this->shm_p->arr[next_yx.first][next_yx.second] = 'G';
+      this->ch.set_lock_2(false);
+      game_over(2);
+    }
   }
   return;
 }
@@ -345,7 +359,13 @@ void Sv::game_over(const int ch)
   }
 
   int ret_write = write(this->fifo_fd, buf.c_str(), buf.size());
-  check_err::check("game_over() -> write", ret_write, -1);
+  check_err::check("game_over() -> write()", ret_write, -1);
+
+  this->end_game = true;
+
+  char buf_read[64] = {};
+  int ret_read = read(this->fifo_fd, buf_read, sizeof(buf_read));
+  check_err::check("game_over() -> read()", ret_read, -1);
 
   return;
 }
@@ -654,52 +674,13 @@ void Sv::boom_check_map()
 }
 
 /*
-이왕 한거 그래도 완성도를 좀 높게 마무리 합시당..
 
--> 풍선 캐릭터터 풍선 갯수랑 맞춰서 제한 만듬
+gost 가 누구 어택할지 정하고 해당 좌표 == 자기 좌표 추적만함
+가는 동안 누구든 gost랑 접촉시 사망처리해야댐
+-> revision ok
 
-1. 아이템 구현
-- 탈 것 / 물풍선 갯수 / 물풍선 범위 / 바늘
-= + P 듯
-캐릭터 풍선 갯수 연동 완료
-물풍선 갯수 / 범위 구현댐
-탈 것 구현 완료
-/ 바늘 구현 필요 -> 바늘 구현 완료
-사망 했을 때 수풀 들어갔다 나오면 이미지만 부활함 수정 필요
--> 수정 완료
-
-2. 일정 시간초 지나면 유령 등장
-- 유령은 지물 무시하고 이동
-- 1p와 2p중 랜덤
-- 유령 객체 만들고 캐릭터 참조 하도록
-- 쫒을 캐릭 좌표 포인터로 얻음
-- 맵 업뎃 시 마다 해당 좌표로 가는 최단거리 구해서 이동함
-
-- 이 것 추가 쓰레드로 동작 시키기
-- 붐 업뎃에서 메시지 보내서 해당 쓰레드 꺠움으로써 동작
-- epoll 구조로 구현함
--> 고스트 구현완료
-
-3. 캐릭터 중 사망 캐릭터 있다면
-- 스트림 프로세스에 시그널 보내서 게임오버 메시지 출력 후 종료
-- 다른 루프들도 다 종료
-
-- 사망 캐릭터 X이후 3초 유예기간 준 후 game over
--> 테스트 중
-
-- 다른 캐릭터가 잡아도 game over
--> 구현 필요
-
-- 고스트 한태 잡히면 화면 3초 정지 후 game over
-- pipe 로 스트림 프로세스한태 메시지 주요 epoll로
-- 감지해서 game over 메시지 출력할 수 있도록
--> 구현 필요
-
-3,4 일 떄 폭탄 터지면 소멸함 수정 필요
--> 수정함
--> 그런대 바로 옆에 3/4 대면 폭탄 2번 터지는 버그 발생함
-... 수정필요 -> 완료
-
+자원 정상회수 해야댐
+쓰레드 회수 해야댐
 
 
 */
@@ -733,7 +714,7 @@ void *Sv::th_func(void *vp)
     int ret_setitimer = setitimer(ITIMER_REAL, &st_itimerval, NULL);
     check_err::check("Sv::th_func() -> setitimer()", ret_setitimer, -1);
 
-    while (1)
+    while (this_p->end_game == false)
     {
       int sig_num = 0;
       int ret_sigwait = sigwait(&st_sigset, &sig_num);
@@ -752,6 +733,8 @@ void *Sv::th_func(void *vp)
       sem_post(this_p->sem_h);
       // check_err::check("Sv::th_func() -> sem_post()", ret_sem_post, -1);
     }
+    this_p->th1_end += "thread1 -> end";
+    pthread_exit(nullptr);
   }
   catch (Exception err)
   {
@@ -782,11 +765,11 @@ void Sv::update_boom_map()
 
   this->gost_time++;
 
-  if (this->gost_flag == false && this->gost_time >= 300)
+  if (this->gost_flag == false && this->gost_time >= 20)
   {
     this->start_gost();
   }
-  else if (this->gost_flag == true && this->gost_time >= 300)
+  else if (this->gost_flag == true && this->gost_time >= 20)
   {
     uint64_t uni = 1;
     /*
@@ -916,14 +899,28 @@ void Sv::boom_boom(struct st_boom *boom)
   if (this->shm_p->arr[q.front()->yx.first][q.front()->yx.second] == '1' ||
       this->shm_p->arr[q.front()->yx.first][q.front()->yx.second] == '3')
   {
-    cout << "die 1" << endl;
-    this->ch.set_flag_ch_1(false);
+    if (this->ch.get_item_car_1() == true)
+    {
+      this->ch.get_item_car_1() = false;
+      this->ch.set_car_destory_1(true);
+    }
+    else if (this->ch.get_item_car_1() == false)
+    {
+      this->ch.set_flag_ch_1(false);
+    }
   }
   else if (this->shm_p->arr[q.front()->yx.first][q.front()->yx.second] == '2' ||
            this->shm_p->arr[q.front()->yx.first][q.front()->yx.second] == '4')
   {
-    cout << "die 2" << endl;
-    this->ch.set_flag_ch_2(false);
+    if (this->ch.get_item_car_2() == true)
+    {
+      this->ch.get_item_car_2() = false;
+      this->ch.set_car_destory_2(true);
+    }
+    else if (this->ch.get_item_car_2() == false)
+    {
+      this->ch.set_flag_ch_2(false);
+    }
   }
 
   this->shm_p->arr[q.front()->yx.first][q.front()->yx.second] = 'W';

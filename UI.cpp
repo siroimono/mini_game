@@ -2,6 +2,7 @@
 #include "Server.h"
 #include "Support.h"
 #include <ncurses.h>
+#include <pthread.h>
 
 using namespace std;
 
@@ -54,7 +55,7 @@ void UI::control()
   keypad(stdscr, TRUE);
   curs_set(0);
 
-  while (1)
+  while (this->sv.get_end_game() == false)
   {
     int flag = 0;
     int ch = getch();
@@ -113,26 +114,17 @@ void UI::control()
 
     this->sv.update_map(flag, ch);
     sem_post(this->sem_h);
+    if (this->sv.get_end_game() == true)
+    {
+      break;
+    }
   }
 
-  /*
-  w = 119
-  a = 97
-  s = 115
-  d = 100
+  int ret_pth_j_1 = pthread_join(this->sv.get_tid_boom(), nullptr);
+  check_err::check("run() -> pthread_join()", ret_pth_j_1, -1);
 
-  up = 259
-  left = 260
-  down = 258
-  right = 261
-
-빈 공간 : 그냥 비워둠
-집(못부심) : ^
-레고블럭 : #
-밀리는 상자 : %
-나무(못부심) : &
-수풀 : @
-  */
+  int ret_pth_j_2 = pthread_join(this->sv.get_tid_gost(), nullptr);
+  check_err::check("run() -> pthread_join()", ret_pth_j_2, -1);
   return;
 }
 

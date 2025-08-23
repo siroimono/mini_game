@@ -42,8 +42,18 @@ private:
   vector<vector<char>> village;
   struct shm_arr *shm_p;
   int epoll_fd;
+  int epoll_fd_end;
   int event_fd;
   int fifo_fd;
+
+  pthread_t tid_main;
+  pthread_t tid_boom;
+  pthread_t tid_gost;
+  pthread_t tid_last;
+
+  bool tid_main_set = false;
+  bool tid_boom_set = false;
+  bool tid_gost_set = false;
 
   Ch &ch;
   Gost gost;
@@ -76,9 +86,6 @@ public:
 
   void open_s();
 
-  void set_map();
-  void set_map_2();
-
   void stream_map();
 
   void boom_check_map();
@@ -98,13 +105,11 @@ public:
   void start_gost();
   static void *th_func_gost(void *vp);
   void gost_update();
-  void set_gost();
-  const bool get_gost_set_flag();
-  void set_gost_prev_yx(const pair<int, int> &yx);
-
-  void set_gost_set_flag(const bool set);
-
   void game_over(const int ch);
+
+  //============================== SET ==============================//
+  void set_map();
+  void set_map_2();
 
   void set_cmd_1_Sv(const int &cmd, const int &flag);
   void set_cmd_2_Sv(const int &cmd, const int &flag);
@@ -116,6 +121,27 @@ public:
   void set_item_niddle_2_Sv(const bool set);
 
   void set_sem_p(sem_t *sem_h);
+
+  void set_tid_main(const bool set);
+  void set_tid_boom(const bool set);
+  void set_tid_gost(const bool set);
+
+  void set_gost();
+  void set_gost_prev_yx(const pair<int, int> &yx);
+
+  void set_gost_set_flag(const bool set);
+
+  //============================== SET ==============================//
+
+  //============================== GET ==============================//
+  const bool get_gost_set_flag();
+
+  const bool get_tid_set_main();
+  const bool get_tid_set_boom();
+  const bool get_tid_set_gost();
+
+  const pthread_t get_tid_boom();
+  const pthread_t get_tid_gost();
 
   sem_t *get_sem_p();
 
@@ -131,5 +157,8 @@ public:
   bool &get_item_niddle_1_Sv();
   bool &get_item_niddle_2_Sv();
 
+  const bool get_end_game();
+
   struct shm_arr *get_shm_p();
+  //============================== GET ==============================//
 };

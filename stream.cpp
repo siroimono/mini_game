@@ -349,6 +349,19 @@ int main()
       cout << win_p << endl;
       this_thread::sleep_for(chrono::milliseconds(300));
     }
+    cout << "\033[2J\033[H";
+
+    cout << endl;
+    cout << endl;
+    cout << endl;
+    cout << endl;
+    cout << endl;
+    cout << "Game End ..." << endl;
+    cout << endl;
+    cout << endl;
+    cout << endl;
+    cout << endl;
+    cout << endl;
 
     string buf_end = "end";
     int ret_write = write(fifo_fd, buf_end.c_str(), buf_end.size());

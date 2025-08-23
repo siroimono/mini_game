@@ -5,6 +5,7 @@
 #include <semaphore.h>
 #include <sys/epoll.h>
 #include <sys/eventfd.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 Sv::Sv(Ch &ch) : ch(ch)
@@ -14,22 +15,50 @@ Sv::Sv(Ch &ch) : ch(ch)
   int ret_ep = epoll_create1(0);
   check_err::check("Sv(Ch &ch) -> epoll_create1()", ret_ep, -1);
   this->epoll_fd = ret_ep;
+  this->tid_main = gettid();
 }
 
 Sv::~Sv()
 {
-  int ret_close_event_fd = close(this->event_fd);
-  check_err::check("~Sv -> close()", ret_close_event_fd, -1);
-
+  //=================== epoll_fd remove ====================//
   int ret_ep_ctl =
       epoll_ctl(this->epoll_fd, EPOLL_CTL_DEL, this->event_fd, NULL);
   check_err::check("~Sv -> epoll_ctl()", ret_ep_ctl, -1);
 
+  int ret_cl_epfd = close(this->epoll_fd);
+  check_err::check("~Sv -> close()", ret_cl_epfd, -1);
+
+  int ret_close_event_fd = close(this->event_fd);
+  check_err::check("~Sv -> close()", ret_close_event_fd, -1);
+  //=================== epoll_fd remove ====================//
+
+  //=================== epoll_fd remove ====================//
+  int ret_ep_ctl_2 =
+      epoll_ctl(this->epoll_fd_end, EPOLL_CTL_DEL, this->fifo_fd, NULL);
+  check_err::check("~Sv -> epoll_ctl()", ret_ep_ctl_2, -1);
+
+  int ret_cl_epfd_2 = close(this->epoll_fd_end);
+  check_err::check("~Sv -> close()", ret_cl_epfd_2, -1);
+
   int ret_clost_fifo_fd = close(this->fifo_fd);
   check_err::check("~Sv -> close()", ret_clost_fifo_fd, -1);
+  //=================== epoll_fd remove ====================//
+
+  //=================== sem remove ====================//
+  int ret_sem_cl = sem_close(this->sem_h);
+  check_err::check("~Sv -> sem_close()", ret_sem_cl, -1);
+
+  int ret_sem_un = sem_unlink("/sem_game");
+  check_err::check("~Sv -> sem_unlink()", ret_sem_un, -1);
+  //=================== sem remove ====================//
+
+  //=================== shm remove ====================//
+  int ret_shm_un = shm_unlink("/shm_map");
+  check_err::check("~Sv -> shm_unlink()", ret_shm_un, -1);
+  //=================== shm remove ====================//
 
   int ret_munmap = munmap(this->shm_p, 4096);
-  check_err::check("~Sv -> close()", ret_munmap, -1);
+  check_err::check("~Sv -> munmap()", ret_munmap, -1);
 }
 
 void Sv::open_s()
@@ -184,6 +213,9 @@ void Sv::start_gost()
   int ret_pth_cre = pthread_create(&tid, NULL, th_func_gost, (void *)this);
   check_err::check("start_gost() -> pthread_create()", ret_pth_cre, -1);
 
+  this->tid_gost = tid;
+  this->tid_gost_set = true;
+
   int ret_eventfd = eventfd(0, EFD_NONBLOCK);
   check_err::check("start_gost() -> eventfd()", ret_eventfd, -1);
   this->event_fd = ret_eventfd;
@@ -256,6 +288,12 @@ void *Sv::th_func_gost(void *vp)
       sem_wait(sem_h);
       this_p->gost_update();
       sem_post(sem_h);
+
+      if (this_p->end_game == true)
+      {
+        this_p->set_tid_gost(false);
+        pthread_exit(nullptr);
+      }
     }
   }
   catch (Exception err)
@@ -358,10 +396,29 @@ void Sv::game_over(const int ch)
     buf += "3";
   }
 
+  /*
+   현재 게임오버를 어떤 쓰레드가 실행 시켯는지 알아야함
+
+  */
+
+  struct epoll_event st_ep_evn = {};
+  st_ep_evn.events = EPOLLIN;
+  st_ep_evn.data.fd = this->fifo_fd;
+
+  this->epoll_fd_end = epoll_create(0);
+  check_err::check("game_over() -> eopll_create()", this->epoll_fd_end, -1);
+
+  int ret_epoll_ctl =
+      epoll_ctl(this->epoll_fd_end, EPOLL_CTL_ADD, this->fifo_fd, &st_ep_evn);
+  check_err::check("game_over() -> eopll_ctl()", ret_epoll_ctl, -1);
+
   int ret_write = write(this->fifo_fd, buf.c_str(), buf.size());
   check_err::check("game_over() -> write()", ret_write, -1);
 
   this->end_game = true;
+
+  int ret_epoll_wait = epoll_wait(this->epoll_fd_end, &st_ep_evn, 1, -1);
+  check_err::check("game_over() -> epoll_wait()", ret_epoll_wait, -1);
 
   char buf_read[64] = {};
   int ret_read = read(this->fifo_fd, buf_read, sizeof(buf_read));
@@ -661,6 +718,8 @@ void Sv::boom_check_map()
   int ret_th = pthread_create(&tid, NULL, th_func, (void *)this);
   check_err::check("Sv::boom_check_map() -> pthread_create()", ret_th, -1);
 
+  this->tid_boom = tid;
+  this->tid_boom_set = true;
   /*
   struct sigaction st_sigaction = {};
   st_sigaction.sa_flags = SA_SIGINFO;
@@ -675,12 +734,9 @@ void Sv::boom_check_map()
 
 /*
 
-gost 가 누구 어택할지 정하고 해당 좌표 == 자기 좌표 추적만함
-가는 동안 누구든 gost랑 접촉시 사망처리해야댐
--> revision ok
-
 자원 정상회수 해야댐
 쓰레드 회수 해야댐
+
 
 
 */
@@ -733,8 +789,12 @@ void *Sv::th_func(void *vp)
       sem_post(this_p->sem_h);
       // check_err::check("Sv::th_func() -> sem_post()", ret_sem_post, -1);
     }
-    this_p->th1_end += "thread1 -> end";
-    pthread_exit(nullptr);
+
+    if (this_p->end_game == true)
+    {
+      this_p->set_tid_boom(false);
+      pthread_exit(nullptr);
+    }
   }
   catch (Exception err)
   {
@@ -1216,6 +1276,46 @@ void Sv::set_sem_p(sem_t *sem_h)
   return;
 }
 
+void Sv::set_tid_main(const bool set)
+{
+  this->tid_main_set = set;
+}
+
+void Sv::set_tid_boom(const bool set)
+{
+  this->tid_boom_set = set;
+}
+
+void Sv::set_tid_gost(const bool set)
+{
+  this->tid_gost_set = set;
+}
+
+const bool Sv::get_tid_set_main()
+{
+  return this->tid_main_set;
+}
+
+const bool Sv::get_tid_set_boom()
+{
+  return this->tid_boom_set;
+}
+
+const bool Sv::get_tid_set_gost()
+{
+  return this->tid_gost_set;
+}
+
+const pthread_t Sv::get_tid_boom()
+{
+  return this->tid_boom;
+}
+
+const pthread_t Sv::get_tid_gost()
+{
+  return this->tid_gost;
+}
+
 const int &Sv::get_boom_num_1_Sv()
 {
   return this->ch.get_boom_num_1();
@@ -1264,6 +1364,10 @@ bool &Sv::get_item_niddle_1_Sv()
 bool &Sv::get_item_niddle_2_Sv()
 {
   return this->ch.get_item_niddle_2();
+}
+const bool Sv::get_end_game()
+{
+  return this->end_game;
 }
 
 void Sv::set_map()

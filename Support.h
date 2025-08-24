@@ -100,6 +100,76 @@ public:
     printf("success %s\n", name.c_str());
     return 0;
   }
+  //===================== ~Class =====================//
+
+  template <typename T> static int check_end(const char *name, T ret, T f_value)
+  {
+    string s_name = name;
+    string err_name = strerror(errno);
+    Exception err(s_name, err_name, errno);
+
+    if (ret == f_value)
+    {
+      printf("err type == %s\n"
+             "err name == %s\n"
+             "err no ==%d\n",
+
+             err.get_err_type().c_str(), err.get_err_name().c_str(),
+             err.get_err_no());
+    }
+    else
+    {
+      printf("success %s\n", name);
+    }
+    return 0;
+  }
+
+  template <typename T>
+  static int check_ENOENT_end(const char *name, T ret, T f_value)
+  {
+    string s_name = name;
+    string err_name = strerror(errno);
+    Exception err(s_name, err_name, errno);
+
+    if (ret == f_value && errno != ENOENT)
+    {
+      printf("err type == %s\n"
+             "err name == %s\n"
+             "err no ==%d\n",
+
+             err.get_err_type().c_str(), err.get_err_name().c_str(),
+             err.get_err_no());
+    }
+    else
+    {
+      printf("success %s\n", name);
+    }
+    return 0;
+  }
+
+  template <typename T>
+  static int check_end(const string name, T ret, T f_value)
+  {
+
+    string s_name = name;
+    string err_name = strerror(errno);
+    Exception err(s_name, err_name, errno);
+
+    if (ret == f_value)
+    {
+      printf("err type == %s\n"
+             "err name == %s\n"
+             "err no ==%d\n",
+
+             err.get_err_type().c_str(), err.get_err_name().c_str(),
+             err.get_err_no());
+    }
+    else
+    {
+      printf("success %s\n", name.c_str());
+    }
+    return 0;
+  }
 };
 
 class Sig_Guard

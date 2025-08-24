@@ -1,4 +1,5 @@
 #include <chrono>
+#include <csignal>
 #include <sys/mman.h>
 #include <thread>
 
@@ -17,6 +18,8 @@
 
 #include <ctype.h>
 #include <fcntl.h> // open()
+#include <mqueue.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -154,6 +157,13 @@ void col_compare(string &col, const char &tmp_c)
   return;
 }
 
+void mq_th_func(union sigval sv)
+{
+  cout << "\033[2J\033[H";
+  bool *game_end = (bool *)sv.sival_ptr;
+  *game_end = true;
+}
+
 int main()
 {
   try
@@ -182,94 +192,25 @@ int main()
     int fps_ms = 1000 / fps;
     int win_who = 0;
 
-    int fifo_fd = open("fifo_game", O_RDWR);
-    check_err::check("open()", fifo_fd, -1);
+    bool game_end = false;
 
-    int fd_epoll = epoll_create1(0);
-    check_err::check("epoll_create1()", fd_epoll, -1);
+    int mq_fd = mq_open("/mq_game", O_RDWR);
+    check_err::check("mq_open()", mq_fd, -1);
 
-    struct epoll_event st_epoll_event = {};
-    st_epoll_event.events = EPOLLIN;
-    st_epoll_event.data.fd = fd_epoll;
+    union sigval sv = {};
+    sv.sival_ptr = (void *)&game_end;
 
-    int ret_epoll_ctl =
-        epoll_ctl(fd_epoll, EPOLL_CTL_ADD, fifo_fd, &st_epoll_event);
-    check_err::check("epoll_ctl()", ret_epoll_ctl, -1);
+    struct sigevent st_sigevn = {};
+    st_sigevn.sigev_notify = SIGEV_THREAD;
+    st_sigevn.sigev_value = sv;
+    st_sigevn.sigev_notify_function = mq_th_func;
 
-    struct epoll_event st_ep_evn_wait = {};
+    int ret_mq_nf = mq_notify(mq_fd, &st_sigevn);
+    check_err::check("mq_notify()", ret_mq_nf, -1);
 
-    while (1)
+    while (!game_end)
     {
-      int ret_ep_wait = epoll_wait(fd_epoll, &st_ep_evn_wait, 1, 0);
-
-      if (ret_ep_wait >= 1)
-      {
-        char buf[64];
-        memset(buf, 0, 64);
-
-        int ret_read = read(fifo_fd, &buf, 64);
-        check_err::check("read()", ret_read, -1);
-
-        if (strcmp(buf, "1") == 0)
-        {
-          win_who = 1;
-        }
-        else if (strcmp(buf, "2") == 0)
-        {
-          win_who = 2;
-        }
-        else if (strcmp(buf, "3") == 0)
-        {
-          win_who = 3;
-        }
-
-        for (int i = 0; i < 13; i++)
-        {
-          for (int j = 0; j < 15; j++)
-          {
-            char tmp_c = (*shm_p).arr[i][j];
-            // col_compare(col, tmp_c);
-
-            if (tmp_c == '3')
-            {
-              printf("%s%c%s", red, tmp_c, reset);
-            }
-            else if (tmp_c == '4')
-            {
-              printf("%s%c%s", blue, tmp_c, reset);
-            }
-            else if (tmp_c == '^' || tmp_c == '&')
-            {
-              printf("%s%c%s", pupple, tmp_c, reset);
-            }
-            else if (tmp_c == '@')
-            {
-              printf("%s%c%s", green, tmp_c, reset);
-            }
-            else if (tmp_c == '#' || tmp_c == '%')
-            {
-              printf("%s%c%s", sky, tmp_c, reset);
-            }
-            else if (tmp_c == 'G')
-            {
-              printf("%s%s%c%s", bk_red, white, tmp_c, reset);
-            }
-            else
-            {
-              printf("%c", tmp_c);
-            }
-          }
-          printf("\n");
-        }
-
-        sleep(3);
-        break;
-      }
-      else if (ret_ep_wait == -1)
-      {
-        check_err::check("epoll_ctl()", ret_epoll_ctl, -1);
-      }
-
+      // int ret_ep_wait = epoll_wait(fd_epoll, &st_ep_evn_wait, 1, 0);
       auto t_start = chrono::steady_clock::now();
 
       for (int i = 0; i < 13; i++)
@@ -325,50 +266,88 @@ int main()
       cout << "\033[2J\033[H";
     }
 
+    for (int i = 0; i < 13; i++)
+    {
+      for (int j = 0; j < 15; j++)
+      {
+        char tmp_c = (*shm_p).arr[i][j];
+        // col_compare(col, tmp_c);
+
+        if (tmp_c == '3')
+        {
+          printf("%s%c%s", red, tmp_c, reset);
+        }
+        else if (tmp_c == '4')
+        {
+          printf("%s%c%s", blue, tmp_c, reset);
+        }
+        else if (tmp_c == '^' || tmp_c == '&')
+        {
+          printf("%s%c%s", pupple, tmp_c, reset);
+        }
+        else if (tmp_c == '@')
+        {
+          printf("%s%c%s", green, tmp_c, reset);
+        }
+        else if (tmp_c == '#' || tmp_c == '%')
+        {
+          printf("%s%c%s", sky, tmp_c, reset);
+        }
+        else if (tmp_c == 'G')
+        {
+          printf("%s%s%c%s", bk_red, white, tmp_c, reset);
+        }
+        else
+        {
+          printf("%c", tmp_c);
+        }
+      }
+      printf("\n");
+    }
+
+    sleep(3);
+
     cout << "\033[2J\033[H";
+
+    char mq_buf[64] = {};
+
+    int ret_mq_rec = mq_receive(mq_fd, mq_buf, 64, nullptr);
+    check_err::check("mq_receive()", ret_mq_rec, -1);
+
+    string mq_buf_cnv(mq_buf, ret_mq_rec);
+    cout << mq_buf_cnv << endl;
+
     const char *game_over = "Game Over ...\n";
     const char *win_p;
 
-    if (win_who == 1)
+    if (mq_buf_cnv == "1")
     {
       win_p = "Win Player :: 1\n";
     }
-    else if (win_who == 2)
+    else if (mq_buf_cnv == "2")
     {
       win_p = "Win Player :: 2\n";
     }
-    else if (win_who == 3)
+    else if (mq_buf_cnv == "3")
     {
       win_p = "Draw Game \n";
     }
 
     for (int i = 0; i < 10; i++)
     {
-      cout << game_over << endl;
-      this_thread::sleep_for(chrono::milliseconds(300));
       cout << win_p << endl;
       this_thread::sleep_for(chrono::milliseconds(300));
     }
-    cout << "\033[2J\033[H";
 
-    cout << endl;
-    cout << endl;
-    cout << endl;
-    cout << endl;
-    cout << endl;
-    cout << "Game End ..." << endl;
-    cout << endl;
-    cout << endl;
-    cout << endl;
-    cout << endl;
-    cout << endl;
+    sleep(3);
 
-    string buf_end = "end";
-    int ret_write = write(fifo_fd, buf_end.c_str(), buf_end.size());
-    check_err::check("write()", ret_write, -1);
+    string mq_send_buf = "end";
+    int ret_mq_send =
+        mq_send(mq_fd, mq_send_buf.c_str(), mq_send_buf.size(), 0);
+    check_err::check("mq_send()", ret_mq_send, -1);
 
-    int ret_close_fifo = close(fifo_fd);
-    check_err::check("close()", ret_close_fifo, -1);
+    int ret_mq_cl = mq_close(mq_fd);
+    check_err::check("mq_close()", ret_mq_cl, -1);
 
     int ret_munmap = munmap(shm_p, 4096);
     check_err::check("munmap()", ret_munmap, -1);

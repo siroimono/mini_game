@@ -8,6 +8,7 @@
 #include <exception>
 #include <iostream>
 #include <map>
+#include <ncurses.h>
 #include <stack>
 #include <string>
 #include <vector>
@@ -17,6 +18,7 @@
 #include <cstdlib>
 #include <ctype.h>
 #include <fcntl.h> // open()
+#include <mqueue.h>
 #include <pthread.h>
 #include <semaphore.h>
 #include <stdio.h>
@@ -39,21 +41,25 @@ using namespace std;
 class Sv
 {
 private:
+  struct mq_attr st_mq_attr = {};
+
   vector<vector<char>> village;
+  int shm_fd;
   struct shm_arr *shm_p;
   int epoll_fd;
   int epoll_fd_end;
   int event_fd;
   int fifo_fd;
+  mqd_t mq_fd;
 
   pthread_t tid_main;
   pthread_t tid_boom;
   pthread_t tid_gost;
   pthread_t tid_last;
 
-  bool tid_main_set = false;
-  bool tid_boom_set = false;
-  bool tid_gost_set = false;
+  bool tid_main_set = true;
+  bool tid_boom_set = true;
+  bool tid_gost_set = true;
 
   Ch &ch;
   Gost gost;
@@ -131,6 +137,8 @@ public:
 
   void set_gost_set_flag(const bool set);
 
+  void set_end_game(const bool set);
+
   //============================== SET ==============================//
 
   //============================== GET ==============================//
@@ -158,6 +166,8 @@ public:
   bool &get_item_niddle_2_Sv();
 
   const bool get_end_game();
+
+  const bool get_gost_flag();
 
   struct shm_arr *get_shm_p();
   //============================== GET ==============================//

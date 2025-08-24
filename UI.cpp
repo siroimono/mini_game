@@ -54,11 +54,13 @@ void UI::control()
   noecho();
   keypad(stdscr, TRUE);
   curs_set(0);
+  timeout(500);
 
-  while (this->sv.get_end_game() == false)
+  while (1)
   {
     int flag = 0;
     int ch = getch();
+
     sem_wait(this->sem_h);
 
     if (ch == 119 || ch == 97 || ch == 115 || ch == 100)
@@ -121,10 +123,15 @@ void UI::control()
   }
 
   int ret_pth_j_1 = pthread_join(this->sv.get_tid_boom(), nullptr);
-  check_err::check("run() -> pthread_join()", ret_pth_j_1, -1);
+  check_err::check("run() -> pthread_join() -> boom", ret_pth_j_1, -1);
 
-  int ret_pth_j_2 = pthread_join(this->sv.get_tid_gost(), nullptr);
-  check_err::check("run() -> pthread_join()", ret_pth_j_2, -1);
+  if (this->sv.get_gost_flag() == true)
+  {
+    int ret_pth_j_2 = pthread_join(this->sv.get_tid_gost(), nullptr);
+    check_err::check("run() -> pthread_join() -> gost", ret_pth_j_2, -1);
+  }
+
+  // endwin();
   return;
 }
 

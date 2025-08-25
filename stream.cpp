@@ -194,8 +194,11 @@ int main()
 
     bool game_end = false;
 
-    int mq_fd = mq_open("/mq_game", O_RDWR);
-    check_err::check("mq_open()", mq_fd, -1);
+    int mq_fd_rev = mq_open("/mq_game_send", O_RDWR);
+    check_err::check("mq_open()", mq_fd_rev, -1);
+
+    int mq_fd_send = mq_open("/mq_game_rev", O_WRONLY);
+    check_err::check("mq_open()", mq_fd_send, -1);
 
     union sigval sv = {};
     sv.sival_ptr = (void *)&game_end;
@@ -205,7 +208,7 @@ int main()
     st_sigevn.sigev_value = sv;
     st_sigevn.sigev_notify_function = mq_th_func;
 
-    int ret_mq_nf = mq_notify(mq_fd, &st_sigevn);
+    int ret_mq_nf = mq_notify(mq_fd_rev, &st_sigevn);
     check_err::check("mq_notify()", ret_mq_nf, -1);
 
     while (!game_end)
@@ -311,10 +314,10 @@ int main()
 
     char mq_buf[64] = {};
 
-    int ret_mq_rec = mq_receive(mq_fd, mq_buf, 64, nullptr);
-    check_err::check("mq_receive()", ret_mq_rec, -1);
+    int ret_mq_rev = mq_receive(mq_fd_rev, mq_buf, 64, nullptr);
+    check_err::check("mq_receive()", ret_mq_rev, -1);
 
-    string mq_buf_cnv(mq_buf, ret_mq_rec);
+    string mq_buf_cnv(mq_buf, ret_mq_rev);
     cout << mq_buf_cnv << endl;
 
     const char *game_over = "Game Over ...\n";
@@ -343,11 +346,14 @@ int main()
 
     string mq_send_buf = "end";
     int ret_mq_send =
-        mq_send(mq_fd, mq_send_buf.c_str(), mq_send_buf.size(), 0);
+        mq_send(mq_fd_send, mq_send_buf.c_str(), mq_send_buf.size(), 0);
     check_err::check("mq_send()", ret_mq_send, -1);
 
-    int ret_mq_cl = mq_close(mq_fd);
-    check_err::check("mq_close()", ret_mq_cl, -1);
+    int ret_mq_cl_send = mq_close(mq_fd_send);
+    check_err::check("mq_close(send)", ret_mq_cl_send, -1);
+
+    int ret_mq_cl_rev = mq_close(mq_fd_rev);
+    check_err::check("mq_close(rev)", ret_mq_cl_rev, -1);
 
     int ret_munmap = munmap(shm_p, 4096);
     check_err::check("munmap()", ret_munmap, -1);

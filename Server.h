@@ -47,12 +47,11 @@ private:
   int shm_fd;
   struct shm_arr *shm_p;
   int epoll_fd;
-  int epoll_fd_end;
   int event_fd;
-  int fifo_fd;
-  mqd_t mq_fd;
+  mqd_t mq_fd_send;
+  mqd_t mq_fd_rev;
 
-  pthread_t tid_main;
+  pid_t tid_main;
   pthread_t tid_boom;
   pthread_t tid_gost;
   pthread_t tid_last;
@@ -60,6 +59,8 @@ private:
   bool tid_main_set = true;
   bool tid_boom_set = true;
   bool tid_gost_set = true;
+
+  bool game_over_main_th = false;
 
   Ch &ch;
   Gost gost;
@@ -168,6 +169,8 @@ public:
   const bool get_end_game();
 
   const bool get_gost_flag();
+
+  const bool get_game_over_main_th();
 
   struct shm_arr *get_shm_p();
   //============================== GET ==============================//

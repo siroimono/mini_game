@@ -113,6 +113,7 @@ Sig_Guard::~Sig_Guard()
 
 void Sig_Guard::sig_lock()
 {
+  cout << "Lock tid : " << gettid() << endl;
   sigfillset(&this->sig_set_block);
   int ret_sigprocmask = sigprocmask(SIG_BLOCK, &this->sig_set_block, NULL);
   check_err::check("SIG_LOCK", ret_sigprocmask, -1);
@@ -120,6 +121,7 @@ void Sig_Guard::sig_lock()
 
 void Sig_Guard::sig_unlock()
 {
+  cerr << "Un Lock tid : " << gettid() << endl;
   sigfillset(&this->sig_set_block);
   int ret_sigprocmask = sigprocmask(SIG_UNBLOCK, &this->sig_set_block, NULL);
   check_err::check("SIG_UNLOCK", ret_sigprocmask, -1);

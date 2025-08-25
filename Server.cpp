@@ -22,9 +22,12 @@
 -> 자원 회수
 고스트에 죽었을 때 -> 자원회수 구현 완료
 물풍선에 사망하고 시간초과로 죽음 -> 자원회수 구현 완료
-캐릭터가 터치해서 죽음 -> 구현 필요한지 확인해야댐
+캐릭터가 터치해서 죽음 -> 구현 완료
 
---버그 -> 수풀에 있을 때 물풍선 맞으면 증발함 수정 필요
+고스트 나옴 -> 직접 터치 -> 정상 확인
+고스트 나옴 -> 시간 초과 -> 수정 완료
+
+
 
 */
 
@@ -47,8 +50,13 @@ Sv::Sv(Ch &ch) : ch(ch)
     check_err::check("Sv(Ch &ch) -> mq_unlink()", ret_mq_un, -1);
   }
 
-  this->mq_fd = mq_open("/mq_game", O_CREAT | O_RDWR, 0755, &this->st_mq_attr);
-  check_err::check("Sv(Ch &ch) -> mq_open()", this->mq_fd, -1);
+  this->mq_fd_send =
+      mq_open("/mq_game_send", O_CREAT | O_WRONLY, 0755, &this->st_mq_attr);
+  check_err::check("Sv(Ch &ch) -> mq_open()", this->mq_fd_send, -1);
+
+  this->mq_fd_rev =
+      mq_open("/mq_game_rev", O_CREAT | O_RDONLY, 0755, &this->st_mq_attr);
+  check_err::check("Sv(Ch &ch) -> mq_open()", this->mq_fd_rev, -1);
 }
 
 Sv::~Sv()
@@ -75,11 +83,18 @@ Sv::~Sv()
   //=================== epoll_fd remove ====================//
 
   //=================== mq remove ====================//
-  int ret_mq_cl = mq_close(this->mq_fd);
-  check_err::check_end("~Sv -> mq_close()", ret_mq_cl, -1);
+  int ret_mq_cl_send = mq_close(this->mq_fd_send);
+  check_err::check_end("~Sv -> mq_close(send)", ret_mq_cl_send, -1);
 
-  int ret_mq_un = mq_unlink("/mq_game");
-  check_err::check_end("~Sv -> mq_unlink()", ret_mq_un, -1);
+  int ret_mq_un_send = mq_unlink("/mq_game_send");
+  check_err::check_end("~Sv -> mq_unlink(/mq_game_send)", ret_mq_un_send, -1);
+
+  int ret_mq_cl_rev = mq_close(this->mq_fd_rev);
+  check_err::check_end("~Sv -> mq_close(rev)", ret_mq_cl_rev, -1);
+
+  int ret_mq_un_rev = mq_unlink("/mq_game_rev");
+  check_err::check_end("~Sv -> mq_unlink(/mq_game_rev)", ret_mq_un_rev, -1);
+
   //=================== mq remove ====================//
 
   //=================== sem remove ====================//
@@ -118,8 +133,8 @@ void Sv::open_s()
   this->ch.set_shm_p(shm_p);
 
   this->village.assign(13, vector<char>(15));
-  this->set_map();
-  // this->set_map_2();
+  // this->set_map();
+  this->set_map_2();
 
   pid_t pid = fork();
   check_err::check("Sv::open_s() -> fork()", pid, (pid_t)-1);
@@ -426,8 +441,12 @@ const bool Sv::get_gost_set_flag()
 
 void Sv::game_over(const int ch)
 {
-  Sig_Guard sg;
-  sg.sig_lock();
+  endwin();
+
+  if (this->tid_main == gettid())
+  {
+    this->game_over_main_th = true;
+  }
 
   struct itimerval st_itval = {};
   st_itval.it_value.tv_sec = 0;
@@ -438,7 +457,7 @@ void Sv::game_over(const int ch)
   check_err::check("game_over() -> setitime()", ret_setti, -1);
 
   auto ret_sig = signal(SIGALRM, SIG_IGN);
-  check_err::check("game_over() -> setitime()", ret_sig, SIG_ERR);
+  check_err::check("game_over() -> signal()", ret_sig, SIG_ERR);
 
   this->ch.set_lock_1(false);
   this->ch.set_lock_2(false);
@@ -462,12 +481,11 @@ void Sv::game_over(const int ch)
 
   */
 
-  int ret_mq_se = mq_send(this->mq_fd, buf.c_str(), buf.size(), 0);
+  int ret_mq_se = mq_send(this->mq_fd_send, buf.c_str(), buf.size(), 0);
   check_err::check("game_over() -> mq_send()", ret_mq_se, -1);
 
-  sleep(10);
   char mq_rev_buf[64] = {};
-  int ret_mq_rev = mq_receive(this->mq_fd, mq_rev_buf, 64, nullptr);
+  int ret_mq_rev = mq_receive(this->mq_fd_rev, mq_rev_buf, 64, nullptr);
   check_err::check("game_over() -> mq_receive()", ret_mq_rev, -1);
 
   this->end_game = true;
@@ -524,6 +542,17 @@ void Sv::update_map(const int &flag, const int &cmd)
         else if (*p_c == 'X')
         {
           *p_c = '1';
+          if (tmp_c == '3')
+          {
+            this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] =
+                '*';
+          }
+          else if (tmp_c == '1')
+          {
+            this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] =
+                ' ';
+          }
+
           this->game_over(2);
         }
         else
@@ -562,6 +591,17 @@ void Sv::update_map(const int &flag, const int &cmd)
         else if (*p_c == 'X')
         {
           *p_c = '5';
+          if (tmp_c == '3')
+          {
+            this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] =
+                '*';
+          }
+          else if (tmp_c == '5')
+          {
+            this->shm_p->arr[this->prev_yx_1.first][this->prev_yx_1.second] =
+                ' ';
+          }
+
           this->game_over(2);
         }
         else
@@ -644,6 +684,17 @@ void Sv::update_map(const int &flag, const int &cmd)
         else if (*p_c == 'X')
         {
           *p_c = '2';
+          if (tmp_c == '4')
+          {
+            this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] =
+                '*';
+          }
+          else if (tmp_c == '2')
+          {
+            this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] =
+                ' ';
+          }
+
           this->game_over(1);
         }
         else
@@ -681,6 +732,17 @@ void Sv::update_map(const int &flag, const int &cmd)
         else if (*p_c == 'X')
         {
           *p_c = '6';
+          if (tmp_c == '4')
+          {
+            this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] =
+                '*';
+          }
+          else if (tmp_c == '6')
+          {
+            this->shm_p->arr[this->prev_yx_2.first][this->prev_yx_2.second] =
+                ' ';
+          }
+
           this->game_over(1);
         }
         else
@@ -785,15 +847,6 @@ void Sv::boom_check_map()
   return;
 }
 
-/*
-
-자원 정상회수 해야댐
-쓰레드 회수 해야댐
-
-
-
-*/
-
 void *Sv::th_func(void *vp)
 {
   sleep(3);
@@ -839,6 +892,14 @@ void *Sv::th_func(void *vp)
         break;
       }
       sem_wait(this_p->sem_h);
+
+      if (this_p->end_game == true && this_p->get_game_over_main_th() == true)
+      {
+        sem_post(this_p->sem_h);
+        sigwait(&st_sigset, &sig_num);
+
+        break;
+      }
       // check_err::check("Sv::th_func() -> sem_wait()", ret_sem_wait, -1);
 
       this_p->update_boom_map();
@@ -902,11 +963,11 @@ void Sv::update_boom_map()
 
   this->gost_time++;
 
-  if (this->gost_flag == false && this->gost_time >= 300)
+  if (this->gost_flag == false && this->gost_time >= 20)
   {
     this->start_gost();
   }
-  else if (this->gost_flag == true && this->gost_time >= 300)
+  else if (this->gost_flag == true && this->gost_time >= 20)
   {
     uint64_t uni = 1;
     /*
@@ -1243,8 +1304,47 @@ void Sv::boom_boom(struct st_boom *boom)
                this->shm_p->arr[ny][nx] == '!' ||
                this->shm_p->arr[ny][nx] == '=')
       {
-        visitor[ny][nx] = 1;
-        this->shm_p->arr[ny][nx] = 'W';
+        if (this->shm_p->arr[ny][nx] == '@' &&
+            (this->ch.get_yx_1().first == ny &&
+             this->ch.get_yx_1().second == nx) &&
+            this->ch.get_item_car_1() == false)
+        {
+          this->ch.set_flag_ch_1(false);
+
+          visitor[ny][nx] = 1;
+          this->shm_p->arr[ny][nx] = 'W';
+        }
+        else if (this->shm_p->arr[ny][nx] == '@' &&
+                 (this->ch.get_yx_1().first == ny &&
+                  this->ch.get_yx_1().second == nx) &&
+                 this->ch.get_item_car_1() == true)
+        {
+          this->ch.get_item_car_1() = false;
+          this->ch.set_car_destory_1(true);
+        }
+        else if (this->shm_p->arr[ny][nx] == '@' &&
+                 (this->ch.get_yx_2().first == ny &&
+                  this->ch.get_yx_2().second == nx) &&
+                 this->ch.get_item_car_2() == false)
+        {
+          this->ch.set_flag_ch_2(false);
+          visitor[ny][nx] = 1;
+
+          this->shm_p->arr[ny][nx] = 'W';
+        }
+        else if (this->shm_p->arr[ny][nx] == '@' &&
+                 (this->ch.get_yx_2().first == ny &&
+                  this->ch.get_yx_2().second == nx) &&
+                 this->ch.get_item_car_2() == true)
+        {
+          this->ch.get_item_car_2() = false;
+          this->ch.set_car_destory_2(true);
+        }
+        else
+        {
+          visitor[ny][nx] = 1;
+          this->shm_p->arr[ny][nx] = 'W';
+        }
       }
       else if (this->shm_p->arr[ny][nx] == '1')
       {
@@ -1414,6 +1514,11 @@ sem_t *Sv::get_sem_p()
 struct shm_arr *Sv::get_shm_p()
 {
   return this->shm_p;
+}
+
+const bool Sv::get_game_over_main_th()
+{
+  return this->game_over_main_th;
 }
 
 const bool Sv::get_flag_ch_1_Sv()

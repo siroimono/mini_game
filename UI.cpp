@@ -116,12 +116,24 @@ void UI::control()
 
     this->sv.update_map(flag, ch);
     sem_post(this->sem_h);
-    if (this->sv.get_end_game() == true)
+    if (this->sv.get_end_game() == true &&
+        this->sv.get_game_over_main_th() == true)
+    {
+      union sigval st_sv = {};
+
+      int ret_sv = sigqueue(getpid(), SIGINT, st_sv);
+      check_err::check("UI::control -> sigqueue()", ret_sv, -1);
+
+      break;
+    }
+    else if (this->sv.get_end_game() == true &&
+             this->sv.get_game_over_main_th() == false)
     {
       break;
     }
   }
 
+  cout << "pthread ... ... ...\n";
   int ret_pth_j_1 = pthread_join(this->sv.get_tid_boom(), nullptr);
   check_err::check("run() -> pthread_join() -> boom", ret_pth_j_1, -1);
 
@@ -131,7 +143,6 @@ void UI::control()
     check_err::check("run() -> pthread_join() -> gost", ret_pth_j_2, -1);
   }
 
-  // endwin();
   return;
 }
 
